@@ -25,6 +25,16 @@
     "non_modality_reason": {
       "bundle": "Several distinct quantities carried under one name.",
       "cardinality": "The same quantity as a registered modality, repeated per sensor."
+    },
+    "value_kind": {
+      "color_image": "Colour raster meant for direct display (and usable to colour a point cloud).",
+      "scalar_field": "One scalar per sample on a grid; displayed through a colormap.",
+      "vector_field": "A fixed-length vector per sample on a grid (flow, normals, ray directions).",
+      "class_labels": "Per-sample categorical labels (class, instance or panoptic ids).",
+      "binary_mask": "Per-sample membership of one class (the class is representation, e.g. class=sky).",
+      "points": "A set of 3D points, native geometry (point_cloud or point_map form).",
+      "transform": "Camera or platform parameters/transforms; not directly displayable.",
+      "none": "Sidecar records with no direct visualization (timing, platform state)."
     }
   },
   "domains": {
@@ -60,7 +70,14 @@
         "color_space",
         "filter_array",
         "channels"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "color_image",
+        "components": 3,
+        "geometry": {
+          "color_source": true
+        }
+      }
     },
     "appearance.camera.gated_intensity": {
       "domain": "appearance",
@@ -75,7 +92,11 @@
         "layout",
         "value_domain",
         "slice"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "scalar_field",
+        "components": 1
+      }
     },
     "geometry.camera.depth": {
       "domain": "geometry",
@@ -96,6 +117,15 @@
           "planar_z",
           "radial"
         ]
+      },
+      "semantics": {
+        "value_kind": "scalar_field",
+        "components": 1,
+        "units": "meters",
+        "geometry": {
+          "pointcloud_source": "unproject_depth",
+          "requires_intrinsics": true
+        }
       }
     },
     "geometry.camera.stereo_disparity": {
@@ -112,7 +142,12 @@
         "image_plane",
         "reference_camera",
         "invalid"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "scalar_field",
+        "components": 1,
+        "units": "pixels"
+      }
     },
     "geometry.camera.surface_normals": {
       "domain": "geometry",
@@ -134,6 +169,10 @@
           "unit_vector",
           "rgb_packed"
         ]
+      },
+      "semantics": {
+        "value_kind": "vector_field",
+        "components": 3
       }
     },
     "geometry.camera.optical_flow": {
@@ -156,6 +195,11 @@
           "forward",
           "backward"
         ]
+      },
+      "semantics": {
+        "value_kind": "vector_field",
+        "components": 2,
+        "units": "pixels"
       }
     },
     "geometry.camera.intrinsics": {
@@ -171,7 +215,10 @@
         "model",
         "layout",
         "image_plane"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "transform"
+      }
     },
     "geometry.camera.extrinsics": {
       "domain": "geometry",
@@ -188,7 +235,10 @@
         "direction",
         "source_frame",
         "target_frame"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "transform"
+      }
     },
     "geometry.scene.points": {
       "domain": "geometry",
@@ -216,6 +266,13 @@
           "point_map",
           "point_cloud"
         ]
+      },
+      "semantics": {
+        "value_kind": "points",
+        "components": 3,
+        "geometry": {
+          "pointcloud_source": "native"
+        }
       }
     },
     "geometry.scene.flow": {
@@ -230,7 +287,11 @@
       "representation_fields": [
         "axes",
         "unit"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "vector_field",
+        "components": 3
+      }
     },
     "semantics.camera.class_labels": {
       "domain": "semantics",
@@ -254,6 +315,9 @@
           "class_id",
           "rgb_palette"
         ]
+      },
+      "semantics": {
+        "value_kind": "class_labels"
       }
     },
     "semantics.camera.instance_labels": {
@@ -267,7 +331,10 @@
       ],
       "representation_fields": [
         "encoding"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "class_labels"
+      }
     },
     "semantics.camera.panoptic_labels": {
       "domain": "semantics",
@@ -280,7 +347,10 @@
       ],
       "representation_fields": [
         "encoding"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "class_labels"
+      }
     },
     "semantics.camera.mask": {
       "domain": "semantics",
@@ -293,7 +363,10 @@
       ],
       "representation_fields": [
         "class"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "binary_mask"
+      }
     },
     "radiometry.scene.atmospheric_light": {
       "domain": "radiometry",
@@ -353,7 +426,11 @@
       "representation_fields": [
         "axes",
         "unit"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "scalar_field",
+        "components": 1
+      }
     },
     "signal.grid.array": {
       "domain": "signal",
@@ -388,7 +465,11 @@
         "frame",
         "image_plane",
         "projection"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "vector_field",
+        "components": 3
+      }
     },
     "radiometry.scene.transmission": {
       "domain": "radiometry",
@@ -403,7 +484,11 @@
         "axes",
         "value_domain",
         "path_definition"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "scalar_field",
+        "components": 1
+      }
     },
     "kinematics.platform.state": {
       "domain": "kinematics",
@@ -419,7 +504,10 @@
         "frame",
         "units",
         "time_reference"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "none"
+      }
     },
     "kinematics.platform.pose": {
       "domain": "kinematics",
@@ -436,7 +524,10 @@
         "source_frame",
         "target_frame",
         "time_reference"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "transform"
+      }
     },
     "timing.platform.acquisition": {
       "domain": "timing",
@@ -451,7 +542,10 @@
         "sensors",
         "clock",
         "unit"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "none"
+      }
     },
     "geometry.platform.extrinsics": {
       "domain": "geometry",
@@ -467,7 +561,10 @@
         "direction",
         "source_frame",
         "target_frame"
-      ]
+      ],
+      "semantics": {
+        "value_kind": "transform"
+      }
     }
   },
   "aliases": {

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Modality inventory: per-modality `semantics` block — machine-readable value
+  semantics for consumers (euler-view's descriptor registry, ds-crawler
+  previews, euler-eval applicability). `value_kind` (vocabulary entry:
+  `color_image`, `scalar_field`, `vector_field`, `class_labels`,
+  `binary_mask`, `points`, `transform`, `none`), optional `components`,
+  `units`, and `geometry` (`pointcloud_source: native|unproject_depth`,
+  `requires_intrinsics`, `color_source`). Populated for 21 of 25 modalities;
+  deliberately absent where the kind still depends on an open representation
+  decision (`radiometry.scene.atmospheric_light`,
+  `radiometry.scene.scattering_coefficient`,
+  `radiometry.scene.sh_coefficients`, `signal.grid.array`). Additive:
+  `inventory()` and `modality_report()` pass it through unchanged, so
+  ds-crawler-api needs no change. Spec:
+  euler-view `docs/modality-semantics-and-registry.md` (change C1).
+
 - Loader evidence refreshed from euler-loading with the `hypersim`, `urbansyn`
   and `shift` modules (214 declarations, from 178). No new modality type: the
   new functions emit rgb, depth, intrinsics, camera_extrinsics,

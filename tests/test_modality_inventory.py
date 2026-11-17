@@ -351,3 +351,64 @@ def test_euler_view_calibration_stays_a_bundle(modality_inventory) -> None:
 
     assert modality_inventory["non_modalities"]["calibration"]["reason"] == "bundle"
     assert "calibration" not in modality_inventory["aliases"]
+
+
+# --- Semantics: machine-readable value kinds for consumers (euler-view C1) ---
+
+GEOMETRY_SOURCES = {"native", "unproject_depth"}
+
+# The quantities the suite renders today must say what kind of value they are.
+CORE_SEMANTIC_IDS = (
+    "appearance.camera.color",
+    "geometry.camera.depth",
+    "geometry.camera.stereo_disparity",
+    "geometry.camera.surface_normals",
+    "geometry.camera.optical_flow",
+    "geometry.scene.points",
+    "semantics.camera.class_labels",
+    "semantics.camera.mask",
+)
+
+
+def test_semantics_blocks_are_well_formed(modality_inventory) -> None:
+    value_kinds = set(modality_inventory["vocabularies"]["value_kind"])
+    assert value_kinds, "the value_kind vocabulary must be declared"
+
+    for modality_id, entry in modality_inventory["modalities"].items():
+        semantics = entry.get("semantics")
+        if semantics is None:
+            continue
+        assert semantics["value_kind"] in value_kinds, modality_id
+        if "components" in semantics:
+            assert isinstance(semantics["components"], int), modality_id
+            assert semantics["components"] > 0, modality_id
+        geometry = semantics.get("geometry", {})
+        assert set(geometry) <= {"pointcloud_source", "requires_intrinsics", "color_source"}, (
+            modality_id
+        )
+        if "pointcloud_source" in geometry:
+            assert geometry["pointcloud_source"] in GEOMETRY_SOURCES, modality_id
+
+
+def test_core_modalities_declare_semantics(modality_inventory) -> None:
+    for modality_id in CORE_SEMANTIC_IDS:
+        semantics = modality_inventory["modalities"][modality_id].get("semantics")
+        assert semantics, f"{modality_id} must carry a semantics block"
+
+
+def test_semantics_geometry_matches_the_quantity(modality_inventory) -> None:
+    modalities = modality_inventory["modalities"]
+    depth = modalities["geometry.camera.depth"]["semantics"]["geometry"]
+    assert depth == {"pointcloud_source": "unproject_depth", "requires_intrinsics": True}
+    points = modalities["geometry.scene.points"]["semantics"]["geometry"]
+    assert points == {"pointcloud_source": "native"}
+    color = modalities["appearance.camera.color"]["semantics"]["geometry"]
+    assert color == {"color_source": True}
+
+
+def test_semantics_pass_through_the_report(modality_inventory) -> None:
+    from euler_dataset_contract.report import modality_report
+
+    report = modality_report(include_meta_schema=False)
+    reported = report["inventory"]["modalities"]["geometry.camera.depth"]["semantics"]
+    assert reported["value_kind"] == "scalar_field"
