@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
 
 - Modality inventory: per-modality `semantics` block — machine-readable value
   semantics for consumers (euler-view's descriptor registry, ds-crawler
