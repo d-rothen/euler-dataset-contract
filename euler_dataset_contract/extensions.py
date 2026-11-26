@@ -216,15 +216,39 @@ def _raw_entry_point_groups() -> list[str]:
     return sorted(eps.keys())  # type: ignore[union-attr]
 
 
-def _entry_point_distribution(entry_point: Any) -> tuple[str | None, str | None]:
+def _distribution_index() -> dict[tuple[str, str, str], tuple[str | None, str | None]]:
+    """``(group, name, value) -> (distribution, version)`` from installed metadata.
+
+    Python 3.9's ``EntryPoint`` has no ``dist``; provenance then comes from the
+    distributions' own entry-point lists. Rebuilt per call (cheap) so packages
+    installed at runtime are seen.
+    """
+    index: dict[tuple[str, str, str], tuple[str | None, str | None]] = {}
+    for dist in importlib.metadata.distributions():
+        try:
+            name = dist.metadata["Name"]
+        except Exception:  # pragma: no cover - broken metadata
+            continue
+        for ep in getattr(dist, "entry_points", ()) or ():
+            index.setdefault((ep.group, ep.name, ep.value), (name, dist.version))
+    return index
+
+
+def _entry_point_distribution(
+    entry_point: Any,
+    group: str,
+    index: dict[tuple[str, str, str], tuple[str | None, str | None]] | None = None,
+) -> tuple[str | None, str | None]:
     dist = getattr(entry_point, "dist", None)
-    if dist is None:
-        return None, None
-    try:
-        name = dist.metadata["Name"]
-    except Exception:  # pragma: no cover - broken metadata
-        name = getattr(dist, "name", None)
-    return name, getattr(dist, "version", None)
+    if dist is not None:
+        try:
+            name = dist.metadata["Name"]
+        except Exception:  # pragma: no cover - broken metadata
+            name = getattr(dist, "name", None)
+        return name, getattr(dist, "version", None)
+    if index is not None:
+        return index.get((group, entry_point.name, entry_point.value), (None, None))
+    return None, None
 
 
 def iter_extensions(group: str) -> list[Extension]:
@@ -234,8 +258,15 @@ def iter_extensions(group: str) -> list[Extension]:
     regular one); identical ``(name, target)`` pairs are reported once.
     """
     seen: dict[tuple[str, str, str | None], Extension] = {}
-    for entry_point in _raw_entry_points(group):
-        distribution, version = _entry_point_distribution(entry_point)
+    raw = _raw_entry_points(group)
+    # Only Python 3.9 lacks EntryPoint.dist; build the fallback index only then.
+    index = (
+        _distribution_index()
+        if any(getattr(ep, "dist", None) is None for ep in raw)
+        else None
+    )
+    for entry_point in raw:
+        distribution, version = _entry_point_distribution(entry_point, group, index)
         extension = Extension(
             group=group,
             name=entry_point.name,

@@ -150,3 +150,21 @@ def test_report_lists_documented_and_undocumented_groups(monkeypatch, plugin_mod
     assert "pytest11" not in report["groups"]
     # Every documented group appears, installed or not.
     assert set(extensions.GROUPS) <= set(report["groups"])
+
+
+def test_provenance_without_entry_point_dist(monkeypatch, plugin_module):
+    """Python 3.9: EntryPoint has no ``dist``; provenance comes from distribution metadata."""
+
+    class Py39EntryPoint:
+        def __init__(self, name, value, group):
+            self.name, self.value, self.group = name, value, group
+
+    class Dist:
+        version = "4.5.6"
+        metadata = {"Name": "lab-py39"}
+        entry_points = [Py39EntryPoint("old", "fake_euler_plugin:VALUE", "euler.loaders")]
+
+    install(monkeypatch, Py39EntryPoint("old", "fake_euler_plugin:VALUE", "euler.loaders"))
+    monkeypatch.setattr(extensions.importlib.metadata, "distributions", lambda: [Dist()])
+    (extension,) = iter_extensions("euler.loaders")
+    assert (extension.distribution, extension.version) == ("lab-py39", "4.5.6")
