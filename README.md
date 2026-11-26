@@ -94,7 +94,88 @@ registered addon violations raise `ValueError` with a field-qualified message.
 Unknown modality keys remain valid and may carry arbitrary metadata, allowing
 the ecosystem to add modalities without first releasing this package.
 
-## Extensions
+## Extending the suite without a pull request
+
+Every extensible Euler package reads its extensions through one protocol,
+`euler_dataset_contract.extensions`: installed **entry points** in groups
+named `euler.<kind>`. Your own package joins the suite by declaring them:
+
+```toml
+# your lab's pyproject.toml: the entire integration
+[project.entry-points."euler.modalities"]
+my_lab = "my_lab.euler:MODALITIES"
+```
+
+```python
+# my_lab/euler.py
+MODALITIES = {
+    "api_version": "1.0",
+    "modalities": {
+        "appearance.camera.thermal_intensity": {
+            "description": "Long-wave infrared intensity per pixel.",
+            "aliases": ["thermal"],
+            "semantics": {"value_kind": "scalar_field", "components": 1},
+        }
+    },
+}
+```
+
+After `pip install my-lab`, every process resolves `thermal`
+(`resolve_modality("thermal").modality_id == "appearance.camera.thermal_intensity"`):
+CLIs, DataLoader workers and SLURM jobs alike, because extensions come from
+the installed environment, not from process state. `EULER_MODALITY_PATH`
+(JSON files, `os.pathsep`-separated) does the same without packaging.
+
+| Group | Read by | What a value is |
+|---|---|---|
+| `euler.capabilities` | `euler-suite report` | a callable returning the package's versioned capability report |
+| `euler.modalities` | this package | modality definitions merged into `inventory()` |
+| `euler.loaders` | euler-loading | loader modules dataset heads can name |
+| `euler.vocabularies` | euler-metric-naming | metric vocabularies |
+| `euler.metric_sets` | euler-eval | domain metric sets |
+| `euler.transforms` | euler-preprocess | preprocessing transforms |
+| `euler.recipes` | euler-known-datasets | dataset preparation recipes |
+
+The rules hold for every group: deterministic order; two packages claiming
+the same name is a *conflict* (neither loads, the conflict is reported, no
+silent first-import-wins); a broken extension never breaks the rest of the
+suite but its error is kept and reported; every value carries the
+distribution and version that provided it. `EULER_EXTENSIONS_STRICT=1` turns
+problems into errors. Modality definitions are validated against the
+built-in inventory and rejected whole, with a reason, when they break a rule
+(see `euler_dataset_contract.modality_extensions`).
+
+## Checking an environment: `euler-suite doctor`
+
+```console
+$ euler-suite doctor
+Euler suite in /cluster/envs/depth (Python 3.11.2)
+
+Installed packages:
+  euler-dataset-contract  0.23.0
+  euler-eval              3.3.0
+  euler-loading           2.15.0
+  my-lab-thermal          0.1.0
+
+Extensions:
+  euler.modalities: my_lab_thermal (my-lab-thermal)
+
+Findings:
+  [error] euler-eval 3.3.0 needs euler-loading>=2.36, but euler-loading 2.15.0 is installed. ...
+      fix: pip install -U "euler-loading>=2.36"
+
+Not healthy: fix the errors above first.
+```
+
+`euler-suite report` (or `python -m euler_dataset_contract suite`) prints the
+same as one JSON document (`euler_suite_report` 1.0): installed suite
+packages and their requirements on each other, installed extensions, every
+package's capability report (`euler.capabilities`), and the findings.
+euler-view runs it per cluster environment. `euler-suite extensions` lists the
+extension points and what is installed for each.
+
+## Addon validators
+
 
 The shared contract requires every addon payload to be an object with its own
 version. A consuming package can register the rest of its validation rules:

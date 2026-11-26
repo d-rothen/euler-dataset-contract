@@ -11,19 +11,45 @@ from typing import Any
 
 
 @lru_cache(maxsize=1)
-def _inventory() -> dict[str, Any]:
+def _builtin_inventory() -> dict[str, Any]:
     return json.loads(
         (Path(__file__).parent / "data/modality-inventory-1.0.json").read_text()
     )
 
 
+@lru_cache(maxsize=1)
+def _inventory() -> dict[str, Any]:
+    from .modality_extensions import merge_extensions
+
+    return merge_extensions(_builtin_inventory())
+
+
+def builtin_inventory() -> dict[str, Any]:
+    """The inventory exactly as shipped, without installed extensions."""
+    return deepcopy(_builtin_inventory())
+
+
+def reload_inventory() -> None:
+    """Forget the merged inventory, so the next lookup re-reads extensions.
+
+    Installing a package at runtime (or changing ``EULER_MODALITY_PATH``) is
+    otherwise seen only by new processes.
+    """
+    _inventory.cache_clear()
+
+
 def inventory() -> dict[str, Any]:
-    """The whole shipped modality inventory, as a detached mapping.
+    """The modality inventory of this environment, as a detached mapping.
 
     For consumers that mirror the vocabulary (e.g. euler-view through
     ds-crawler-api): ``contract`` (kind and version), ``modalities`` (canonical
     ids), ``aliases`` (persisted legacy keys and their ids, status, conditions),
     ``non_modalities``, ``unused_names`` and ``open_questions``.
+
+    Modalities and aliases contributed by installed ``euler.modalities``
+    extensions (and ``EULER_MODALITY_PATH`` files) are merged in and carry a
+    ``provider``; ``extensions.sources`` lists every source, including rejected
+    ones and why (see :mod:`euler_dataset_contract.modality_extensions`).
     """
     return deepcopy(_inventory())
 

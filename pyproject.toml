@@ -1,6 +1,6 @@
 [project]
 name = "euler-dataset-contract"
-version = "0.22.0"
+version = "0.23.0"
 description = "Versioned dataset-head contracts and extension validation for the Euler ecosystem"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -48,6 +48,15 @@ dev = [
 # conformance fixtures without writing a conftest.py.
 [project.entry-points.pytest11]
 euler_dataset_contract = "euler_dataset_contract.testing.plugin"
+
+[project.scripts]
+euler-suite = "euler_dataset_contract.suite_cli:main"
+
+# The suite's own extension protocol (euler_dataset_contract.extensions): every
+# Euler package describes itself in ``euler.capabilities``; ``euler-suite report``
+# aggregates the entries.
+[project.entry-points."euler.capabilities"]
+euler-dataset-contract = "euler_dataset_contract.suite:capability_report"
 
 [project.urls]
 Homepage = "https://github.com/d-rothen/euler-dataset-contract"

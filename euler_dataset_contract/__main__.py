@@ -9,6 +9,15 @@
 ``resolve KEY [KEY ...]``
     Print how each persisted modality key resolves (canonical id, status,
     diagnostics).
+
+``suite``
+    Print the suite report (:func:`euler_dataset_contract.suite.suite_report`):
+    installed suite packages and whether their requirements on each other are
+    met, installed ``euler.*`` extensions, every package's capability report,
+    and findings with fixes. euler-view runs this per cluster environment.
+
+``doctor`` / ``extensions``
+    The same as ``euler-suite doctor`` / ``euler-suite extensions``.
 """
 
 from __future__ import annotations
@@ -20,6 +29,7 @@ from typing import Sequence
 
 from .modalities import resolve_modality
 from .report import modality_report
+from .suite_cli import add_suite_commands, run_suite_command
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -45,6 +55,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "resolve", help="Resolve persisted modality keys to canonical ids."
     )
     resolve.add_argument("keys", nargs="+", metavar="KEY")
+    add_suite_commands(commands, report_name="suite")
     return parser
 
 
@@ -55,6 +66,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         json.dump(payload, sys.stdout, indent=args.indent, sort_keys=False)
         sys.stdout.write("\n")
         return 0
+    suite_result = run_suite_command(args, report_name="suite")
+    if suite_result is not None:
+        return suite_result
 
     results = {}
     for key in args.keys:

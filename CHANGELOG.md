@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.23.0
+
+- **One extension protocol for the suite** (`euler_dataset_contract.extensions`):
+  installed entry points in `euler.<kind>` groups (`euler.capabilities`,
+  `euler.modalities`, `euler.loaders`, `euler.vocabularies`,
+  `euler.metric_sets`, `euler.transforms`, `euler.recipes`), loaded in a
+  deterministic order with provenance (distribution, version). Two
+  distributions claiming one name is a reported *conflict* (neither loads);
+  import failures and invalid values are reported, never swallowed, and never
+  break the rest of the suite; `api_version` majors are checked;
+  `EULER_EXTENSIONS_STRICT=1` raises instead. `extensions_report()`
+  (`euler_extensions_report` 1.0).
+- **Modalities from extensions** (`euler_dataset_contract.modality_extensions`):
+  `euler.modalities` entry points and `EULER_MODALITY_PATH` JSON files add
+  canonical ids and aliases to `inventory()`, so `lookup_alias`,
+  `lookup_modality` and `resolve_modality` know them in every process.
+  Definitions are validated against the built-in inventory (id grammar, known
+  domain/subject, no redefinition of built-ins, no alias claimed twice,
+  `value_kind` vocabulary) and rejected whole with a reason. Merged entries
+  carry `provider`; `inventory()["extensions"]["sources"]` lists every source
+  and its status. `builtin_inventory()` returns the shipped data only;
+  `reload_inventory()` re-reads extensions. Implements §6 of
+  `docs/ecosystem-streamlining-plan.md`.
+- **Suite report** (`euler_dataset_contract.suite`, `euler_suite_report` 1.0):
+  installed suite packages with editable-checkout detection, unmet
+  requirements between them (`requirement.missing`, `requirement.unsatisfied`
+  with a `pip install` hint), installed extensions, every package's
+  `euler.capabilities` report (failures isolated per provider), and
+  plain-language findings. No new dependency (a small PEP 440 evaluator).
+- **`euler-suite` command** (`doctor`, `report`, `extensions`); the same as
+  `python -m euler_dataset_contract suite|doctor|extensions`. `doctor` exits 1
+  when the environment has errors.
+- The package describes itself through its own `euler.capabilities` entry
+  (the modality vocabulary report plus the extension API).
+
+
 ## 0.21.0
 
 - Modality inventory: per-modality `semantics` block — machine-readable value
