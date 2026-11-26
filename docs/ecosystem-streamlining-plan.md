@@ -388,6 +388,14 @@ breaks unchanged readers and the published 1.0 schema.
 
 ## 6. Extensibility without plumbing
 
+> **Status (0.23.0): implemented**, generalized beyond modalities. Every
+> extensible Euler package reads `euler.<kind>` entry points through
+> `euler_dataset_contract.extensions` (deterministic, conflicts reported,
+> provenance kept); modalities come from `euler.modalities` and
+> `EULER_MODALITY_PATH` (`modality_extensions.py`). Inline head definitions
+> (source 4 below) are not implemented yet. Suite-wide plan and status:
+> euler-view `docs/north-star.md`.
+
 The brief's open question — "I am not sure how to propagate this definition
 through the packages" — is the crux. In-memory registration in the parent is
 insufficient across all worker start methods and independent CLI processes.
