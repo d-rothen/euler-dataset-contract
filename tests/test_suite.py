@@ -142,6 +142,30 @@ def test_capabilities_are_collected_and_failures_isolated(monkeypatch):
     assert report["extensions"]["euler.capabilities"][0]["name"] == "euler-eval"
 
 
+def test_problems_inside_capability_reports_become_findings(monkeypatch):
+    module = types.ModuleType("fake_caps_problems")
+    module.loading = lambda: {
+        "contract": {"kind": "loader_capability_report", "version": "1.1"},
+        "problems": [
+            {"group": "euler.loaders", "name": "shift", "code": "shadows_builtin", "message": "lab-x tries to replace the built-in loader 'shift'."},
+            {"group": "euler.loaders", "name": "mine", "code": "load_failed", "message": "Could not import my_lab.loaders."},
+            "garbage",
+        ],
+    }
+    monkeypatch.setitem(sys.modules, "fake_caps_problems", module)
+    environment(
+        monkeypatch,
+        [Dist("euler-loading", "2.48.0")],
+        [FakeEntryPoint("euler-loading", "fake_caps_problems:loading", "euler.capabilities", FakeDist("euler-loading", "2.48.0"))],
+    )
+    report = suite_report()
+    by_code = {f["code"]: f for f in report["findings"]}
+    assert by_code["extension.shadows_builtin"]["severity"] == "error"
+    assert by_code["extension.shadows_builtin"]["subject"] == "shift"
+    assert by_code["extension.load_failed"]["severity"] == "warning"
+    assert report["summary"]["healthy"] is False
+
+
 def test_third_party_providers_are_listed_as_packages(monkeypatch):
     module = types.ModuleType("lab_defs")
     module.DEFS = {"aliases": {"broken_alias": {"id": "nowhere.camera.x"}}}

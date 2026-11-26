@@ -353,9 +353,44 @@ def collect_capabilities(
                 )
             else:
                 entry.update(status="ok", report=report)
+                findings.extend(_reported_problems(ext.name, ext.distribution, report))
         entry["duration_ms"] = round((time.perf_counter() - started) * 1000, 1)
         capabilities[ext.name] = entry
     return capabilities, findings
+
+
+#: Problem codes that make an environment unhealthy wherever they are reported.
+_ERROR_PROBLEM_CODES = {"conflict", "api_version", "shadows_builtin"}
+
+
+def _reported_problems(
+    provider: str, distribution: str | None, report: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Findings from a capability report's own ``problems`` list.
+
+    A package that reads its own extension group (euler-loading's loaders,
+    euler-eval's metric sets…) reports what it rejected there; the doctor
+    surfaces it next to everything else instead of leaving it inside one
+    package's report.
+    """
+    problems = report.get("problems")
+    if not isinstance(problems, list):
+        return []
+    findings = []
+    for problem in problems:
+        if not isinstance(problem, Mapping) or not isinstance(problem.get("message"), str):
+            continue
+        code = str(problem.get("code") or "problem")
+        findings.append(
+            _finding(
+                f"extension.{code}",
+                "error" if code in _ERROR_PROBLEM_CODES else "warning",
+                str(problem.get("name") or provider),
+                problem["message"],
+                f"Reported by {distribution or provider}.",
+            )
+        )
+    return findings
 
 
 def _inventory_findings() -> list[dict[str, Any]]:
