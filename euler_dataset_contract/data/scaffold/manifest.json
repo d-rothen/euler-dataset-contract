@@ -1,0 +1,38 @@
+{
+  "contract": {"kind": "euler_scaffold_manifest", "version": "1.0"},
+  "tasks": {
+    "depth": {
+      "description": "monocular depth: rgb in, metric depth out",
+      "eval_task": "depth.dense"
+    },
+    "rgb": {
+      "description": "image restoration: a degraded rgb image in, the clear image out",
+      "eval_task": "rgb.restoration"
+    },
+    "generic": {
+      "description": "any inputs to any targets: a starting point you shape in experiment.toml",
+      "eval_task": "depth.dense"
+    }
+  },
+  "files": {
+    "README.md": {"template": "common/README.md.tmpl"},
+    ".gitignore": {"template": "common/gitignore.tmpl"},
+    "pyproject.toml": {"template": "common/pyproject.toml.tmpl"},
+    "experiment.toml": {"template": "{task}/experiment.toml.tmpl"},
+    "model.py": {"template": "{task}/model.py.tmpl"},
+    "train.py": {"template": "common/train.py.tmpl"},
+    "infer.py": {"template": "common/infer.py.tmpl"},
+    "inference_model.py": {"template": "common/inference_model.py.tmpl"},
+    "evaluate.py": {"template": "common/evaluate.py.tmpl"},
+    "eval.json": {"template": "{task}/eval.json.tmpl"},
+    "euler_project.py": {"template": "common/euler_project.py.tmpl"},
+    "launch/README.md": {"template": "common/launch/README.md.tmpl"},
+    "launch/train/run.sh": {"template": "{task}/launch/train/run.sh.tmpl", "executable": true},
+    "launch/train/euler-view.json": {"template": "common/launch/train/euler-view.json.tmpl"},
+    "launch/infer/run.sh": {"template": "{task}/launch/infer/run.sh.tmpl", "executable": true},
+    "launch/infer/pipeline.json": {"template": "common/launch/infer/pipeline.json.tmpl"},
+    "launch/infer/euler-view.json": {"template": "common/launch/infer/euler-view.json.tmpl"},
+    "launch/evaluate/run.sh": {"template": "{task}/launch/evaluate/run.sh.tmpl", "executable": true},
+    "launch/evaluate/euler-view.json": {"template": "common/launch/evaluate/euler-view.json.tmpl"}
+  }
+}

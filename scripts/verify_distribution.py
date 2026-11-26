@@ -32,6 +32,7 @@ SDIST_DIRECTORIES = {
 }
 WHEEL_PACKAGE = "euler_dataset_contract"
 MODALITY_INVENTORY = "data/modality-inventory-1.0.json"
+SCAFFOLD = "data/scaffold"
 MATERIALIZATION_SCHEMAS = {
     f"{name}-2.0.schema.json"
     for name in (
@@ -57,6 +58,7 @@ DESCRIPTOR_SCHEMAS = MATERIALIZATION_SCHEMAS | {
 SDIST_DATA_PATHS = {
     *(f"schemas/{name}" for name in DESCRIPTOR_SCHEMAS),
     f"{WHEEL_PACKAGE}/{MODALITY_INVENTORY}",
+    f"{WHEEL_PACKAGE}/{SCAFFOLD}/manifest.json",
     "fixtures/index.json",
     "fixtures/README.md",
     "fixtures/inventory/euler-loading-modality-types.json",
@@ -75,6 +77,8 @@ WHEEL_DATA_PATHS = {
         )
     ),
     f"{WHEEL_PACKAGE}/{MODALITY_INVENTORY}",
+    f"{WHEEL_PACKAGE}/scaffold.py",
+    f"{WHEEL_PACKAGE}/{SCAFFOLD}/manifest.json",
     f"{WHEEL_PACKAGE}/_fixtures/index.json",
     f"{WHEEL_PACKAGE}/_fixtures/README.md",
     f"{WHEEL_PACKAGE}/_fixtures/inventory/euler-loading-modality-types.json",
@@ -116,6 +120,18 @@ def _verify_corpus(paths: set[str], prefix: str, read: Callable[[str], bytes]) -
         json.loads(read(path))
 
 
+def _verify_scaffold(paths: set[str], prefix: str, read: Callable[[str], bytes]) -> None:
+    """`euler-suite init` needs every template its manifest names, for every task."""
+    manifest = json.loads(read(f"{prefix}/manifest.json"))
+    for task in manifest["tasks"]:
+        for entry in manifest["files"].values():
+            relative = entry["template"].format(task=task)
+            _safe_parts(relative)
+            path = f"{prefix}/{relative}"
+            if path not in paths:
+                raise ValueError(f"Distribution is missing scaffold template: {path}")
+
+
 def _verify_sdist(path: Path) -> None:
     with tarfile.open(path, "r:gz") as archive:
         members = archive.getmembers()
@@ -151,9 +167,12 @@ def _verify_sdist(path: Path) -> None:
                 f"{', '.join(missing_data)}"
             )
         root = next(iter(roots))
-        _verify_corpus(
-            paths, "fixtures", lambda name: archive.extractfile(f"{root}/{name}").read()
-        )
+
+        def read(name: str) -> bytes:
+            return archive.extractfile(f"{root}/{name}").read()
+
+        _verify_corpus(paths, "fixtures", read)
+        _verify_scaffold(paths, f"{WHEEL_PACKAGE}/{SCAFFOLD}", read)
 
 
 def _verify_wheel(path: Path) -> None:
@@ -192,6 +211,7 @@ def _verify_wheel(path: Path) -> None:
         if missing:
             raise ValueError(f"Wheel is missing: {', '.join(missing)}")
         _verify_corpus(names, f"{WHEEL_PACKAGE}/_fixtures", archive.read)
+        _verify_scaffold(names, f"{WHEEL_PACKAGE}/{SCAFFOLD}", archive.read)
 
         entry_points = archive.read(f"{dist_info}/entry_points.txt").decode("utf-8")
         parser = ConfigParser()

@@ -1,0 +1,25 @@
+#!/bin/bash
+#SBATCH --job-name={{str:slurm_job_name}}
+#SBATCH --output={{str:slurm_out}}
+#SBATCH --error={{str:slurm_err}}
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task={{int:slurm_cpus_per_task}}
+#SBATCH --mem-per-cpu={{str:slurm_mem_per_cpu}}
+#SBATCH --gpus={{str:slurm_gpus}}
+#SBATCH --time={{str:slurm_time}}
+
+# euler-view training launch of @@PROJECT_NAME@@ (see launch/README.md). The
+# working directory is this repository; euler-view fills the placeholders and
+# train.py reads everything else from experiment.toml.
+set -euo pipefail
+
+{{__env_activate}}
+
+euler-suite doctor
+
+python train.py \
+    --set data.rgb.train="{{split[stage=train,kind=input,dataset_type=rgb].scoped_path:train_rgb}}" \
+    --set data.target.train="{{split[stage=train,kind=target,dataset_type=depth].scoped_path:train_target}}" \
+    --set data.rgb.val="{{split[stage=train,kind=input,dataset_type=rgb].scoped_path:val_rgb}}" \
+    --set data.target.val="{{split[stage=train,kind=target,dataset_type=depth].scoped_path:val_target}}" \
+    --set train.epochs={{int:epochs}}

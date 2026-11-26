@@ -1,0 +1,32 @@
+[project]
+name = "@@DIST_NAME@@"
+version = "0.1.0"
+description = "@@PROJECT_NAME@@ (@@TASK_DESCRIPTION@@), on the Euler suite"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "euler-dataset-contract>=0.23",  # euler-suite doctor
+  "euler-loading[gpu]>=2.48",      # datasets (and ds-crawler, which indexes them)
+  "euler-train[images]>=2.17",     # run logging, checkpoints, saved outputs
+  "euler-inference>=2.16",         # predictions datasets
+  "euler-eval>=3.4",               # evaluation
+  "torch>=2.3",
+  "tomli>=1.1; python_version < '3.11'",
+]
+
+# A project of scripts, not a library: installing it installs its dependencies.
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = []
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint.isort]
+known-first-party = ["euler_project", "model"]

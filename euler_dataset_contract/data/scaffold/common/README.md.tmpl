@@ -1,0 +1,76 @@
+# @@PROJECT_NAME@@
+
+@@TASK_DESCRIPTION@@, on the [Euler suite](https://github.com/d-rothen/euler-dataset-contract).
+Created with `euler-suite init --task @@TASK@@`.
+
+**You edit one file: `model.py`.** Everything else (data loading, logging,
+checkpoints, inference outputs, evaluation, euler-view launches) is handled,
+and you point it at your data in `experiment.toml`.
+
+## Start
+
+```bash
+uv sync                  # or: python -m venv .venv && . .venv/bin/activate && pip install -e .
+euler-suite doctor       # first: are the Euler packages here consistent? Fix what it says.
+```
+
+Then set the dataset paths in `experiment.toml` (`[data.<name>]`) and run:
+
+```bash
+python train.py          # trains model.py's Model; the run lands in outputs/runs/<id>/
+python infer.py          # predicts the test split with the best checkpoint
+python evaluate.py       # scores the predictions with euler-eval
+```
+
+Each script prints where its results are and what to run next. Every value
+of `experiment.toml` can be overridden for one run:
+`python train.py --set train.epochs=2 --set train.batch_size=8`.
+
+euler-eval fetches the LPIPS and Inception weights on its first run; on a
+machine without internet access (most cluster nodes), run `euler-eval.init`
+once where there is, with `HF_HOME` on a shared cache, and set the same
+`HF_HOME` for the evaluation.
+
+A dataset is a folder or `.zip` with [ds-crawler](https://github.com/d-rothen/ds-crawler)
+metadata (`.ds_crawler/`). [euler-known-datasets](https://github.com/d-rothen/euler-known-datasets)
+prepares public datasets that way (`euler-known-datasets prepare ...`), and
+`euler-loading /path/to/dataset` shows what one holds and whether it loads.
+
+## What each file does
+
+| File | What it is | Edit it? |
+|---|---|---|
+| `model.py` | Your model: `Model(config)`, `forward(batch)`, `loss(predictions, batch)`. Starts as a tiny working baseline. | **yes** |
+| `experiment.toml` | The one configuration: data per modality and split, model hyperparameters (`[model]`), training (`[train]`), the evaluation task (`[eval]`), the output root. | yes: paths and values |
+| `train.py` | Builds [euler-loading](https://github.com/d-rothen/euler-loading) datasets, trains with a standard loop (optional AMP, CPU fallback), validates every epoch, logs the run and checkpoints with [euler-train](https://github.com/d-rothen/euler-train). | no |
+| `infer.py` | Runs [euler-inference](https://github.com/d-rothen/euler-inference) with a checkpoint: a predictions dataset with `.euler_pipeline/pipeline_outputs.json` (what was written, from which checkpoint and inputs). | no |
+| `inference_model.py` | The adapter between euler-inference's model contract (`Model(config, device).predict(inputs)`) and `model.py`. | no |
+| `evaluate.py` | Fills `eval.json` from `experiment.toml` and the predictions and runs [euler-eval](https://github.com/d-rothen/euler-eval); results land in the predictions' `.eval/` folder. | no |
+| `eval.json` | The euler-eval configuration of the `[eval]` task. `${...}` values come from `experiment.toml` and the predictions. | rarely |
+| `euler_project.py` | The plumbing the scripts share: reading `experiment.toml`, datasets, batches, output formats, finding checkpoints. | no |
+| `launch/` | euler-view launch configs for training, inference and evaluation on a cluster ([launch/README.md](launch/README.md)). | no |
+| `pyproject.toml` | Dependencies. | when you add one |
+
+## Writing your model
+
+`model.py` explains the contract at its top. In short: `forward(batch)` gets
+`batch[name]`, a float tensor `(B, C, H, W)` per input modality named in
+`experiment.toml`, and returns one prediction per target at the input's
+resolution; `loss(predictions, batch)` returns the scalar to minimise.
+Hyperparameters go into `[model]` and arrive in `Model(config)`. Validation
+loss, checkpoints, saved example outputs and the predictions for evaluation
+follow from these three.
+
+## Where results go
+
+```text
+outputs/
+├── runs/<run id>/            euler-train: meta.json, train.jsonl, val.jsonl, checkpoints/, outputs/
+├── predictions/<run>_<ckpt>/ euler-inference: one dataset per target, .euler_pipeline/
+└── evaluations/              the filled euler-eval configurations
+```
+
+euler-view reads all of them. Inside an euler-view launch the run and the
+predictions record their launch and experiment by themselves
+(`EULER_LAUNCH_ID`, `EULER_EXPERIMENT_ID`), so they join the experiment
+without any configuration.

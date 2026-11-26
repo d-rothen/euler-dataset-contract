@@ -11,6 +11,10 @@
 
 ``euler-suite extensions``
     The documented extension points and what is installed for each.
+
+``euler-suite init NAME [--task depth|rgb|generic] [--force]``
+    Start a model project in which you only write the model
+    (:mod:`euler_dataset_contract.scaffold`).
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import sys
 from typing import Sequence
 
 from .extensions import GROUPS, extensions_report
+from .scaffold import DEFAULT_TASK, main_init, tasks
 from .suite import render_doctor, suite_report
 
 
@@ -50,9 +55,38 @@ def add_suite_commands(commands: argparse._SubParsersAction, *, report_name: str
         help="Skip asking each package for its capability report (faster).",
     )
     commands.add_parser("extensions", help="List extension points and installed extensions.")
+    known_tasks = tasks()
+    init = commands.add_parser(
+        "init",
+        help="Start a model project in which you only write the model.",
+        description=(
+            "Write a new project: model.py (the one file you edit), experiment.toml "
+            "(data, hyperparameters, evaluation task, output root), generic train.py, "
+            "infer.py and evaluate.py, an euler-eval config and euler-view launch "
+            "configs. Tasks: "
+            + "; ".join(f"{name}: {info['description']}" for name, info in known_tasks.items())
+            + "."
+        ),
+    )
+    init.add_argument("name", help="directory to create; its name is the project's name")
+    init.add_argument(
+        "--task",
+        choices=list(known_tasks),
+        default=DEFAULT_TASK,
+        help=f"what the model does (default: {DEFAULT_TASK})",
+    )
+    init.add_argument(
+        "--force",
+        action="store_true",
+        help="write into an existing, non-empty directory (replaces the project's files)",
+    )
 
 
 def run_suite_command(args: argparse.Namespace, *, report_name: str) -> int | None:
+    if args.command == "init":
+        return main_init(
+            args.name, task=args.task, force=args.force, out=sys.stdout, err=sys.stderr
+        )
     if args.command == report_name:
         payload = suite_report(
             include_capabilities=not args.no_capabilities,

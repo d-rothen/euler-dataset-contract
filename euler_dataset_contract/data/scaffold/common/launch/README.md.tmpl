@@ -1,0 +1,25 @@
+# euler-view launches
+
+One folder per launch config: `train/`, `infer/` and `evaluate/`. Each holds
+
+- `run.sh`: the config's script. euler-view fills its `{{...}}` placeholders
+  (datasets, checkpoint, output root, SLURM settings) and runs it with the
+  repository as working directory. The script calls `train.py`, `infer.py` or
+  `evaluate.py`, which read everything else from `experiment.toml`.
+- `euler-view.json`: the config's name, run type, config files and default
+  parameters, the fields of euler-view's `generate_model_launch_config`
+  (MCP) or the config builder.
+- `pipeline.json` (inference only): a config file through which euler-view
+  tells euler-inference the output root and the outputs it registers.
+
+To add one: in euler-view's launch center, create a config of the model with
+the run type from `euler-view.json`, paste `run.sh` as its script, add the
+listed config files under their names, set the working directory to this
+repository's checkout on the cluster, and set the defaults. An agent does the
+same with `generate_model_launch_config` (`shell_script` = run.sh,
+`config_files` = {name: content}, `default_parameters`, `run_type`,
+`working_directory`).
+
+Every script starts with `euler-suite doctor`, which stops the job before it
+starts when the environment's Euler packages do not fit together, and says
+how to fix it.

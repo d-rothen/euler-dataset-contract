@@ -1,0 +1,23 @@
+#!/bin/bash
+#SBATCH --job-name={{str:slurm_job_name}}
+#SBATCH --output={{str:slurm_out}}
+#SBATCH --error={{str:slurm_err}}
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task={{int:slurm_cpus_per_task}}
+#SBATCH --mem-per-cpu={{str:slurm_mem_per_cpu}}
+#SBATCH --gpus={{str:slurm_gpus}}
+#SBATCH --time={{str:slurm_time}}
+
+# euler-view evaluation launch of @@PROJECT_NAME@@ (see launch/README.md):
+# scores a registered prediction dataset against the ground truth with
+# euler-eval, configured by eval.json and the [eval] table of experiment.toml.
+set -euo pipefail
+
+{{__env_activate}}
+
+euler-suite doctor
+
+python evaluate.py \
+    --set data.clear.test="{{split[slot=clear,role=gt,dataset_type=rgb,stage=eval,kind=target].scoped_path:gt_clear}}" \
+    --set data.hazy.test="{{split[slot=hazy,role=input,dataset_type=rgb,stage=eval,kind=input].scoped_path:input_hazy}}" \
+    --prediction clear="{{split[slot=clear,role=pred,source=generated_output,dataset_type=rgb,stage=eval,kind=input].scoped_path:pred_clear}}"

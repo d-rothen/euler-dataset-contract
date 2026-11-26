@@ -96,6 +96,9 @@ only-include = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+  "real: runs the scaffolded project end to end (needs torch and the suite packages; skipped without them)",
+]
 
 [tool.ruff]
 line-length = 88

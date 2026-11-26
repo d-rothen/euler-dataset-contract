@@ -1,0 +1,65 @@
+"""The model: the one file of this project you edit.
+
+train.py, infer.py and evaluate.py do the rest (data loading, logging,
+checkpoints, inference outputs, evaluation). They use three things here:
+
+``Model(config)``
+    ``config`` is the [model] table of experiment.toml, plus
+    ``config["inputs"]`` and ``config["targets"]``: every modality name with its
+    contract key and channel count (read from the data), e.g.
+    ``{"rgb": {"key": "rgb", "channels": 3}}``.
+
+``forward(batch) -> dict``
+    ``batch[name]`` is a float tensor (B, C, H, W) per modality. Return one
+    prediction per target, keyed by its name, at the input's resolution:
+    ``{"target": (B, C, H, W)}``. While training the batch also holds the
+    targets; forward() must not read them (inference has none).
+
+``loss(predictions, batch) -> tensor``
+    The scalar to minimise.
+
+The baseline is a deliberately tiny convolutional net with one head per
+target, so the whole pipeline runs on a laptop CPU in seconds. Replace it
+with your model.
+"""
+
+from __future__ import annotations
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+
+class Model(nn.Module):
+    def __init__(self, config: dict) -> None:
+        super().__init__()
+        # TODO: your architecture. Hyperparameters come from [model] in experiment.toml.
+        width = int(config.get("width", 32))
+        self.inputs = list(config["inputs"])
+        channels = sum(spec["channels"] for spec in config["inputs"].values())
+        self.body = nn.Sequential(
+            nn.Conv2d(channels, width, 3, padding=1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(width, width, 3, padding=1),
+            nn.ReLU(inplace=True),
+        )
+        self.heads = nn.ModuleDict(
+            {
+                name: nn.Conv2d(width, spec["channels"], 3, padding=1)
+                for name, spec in config["targets"].items()
+            }
+        )
+
+    def forward(self, batch: dict) -> dict:
+        features = self.body(torch.cat([batch[name] for name in self.inputs], dim=1))
+        # TODO: your output heads. Here: an unconstrained value per target channel.
+        return {name: head(features) for name, head in self.heads.items()}
+
+    def loss(self, predictions: dict, batch: dict) -> torch.Tensor:
+        # TODO: your loss. Here: mean squared error on the finite target values.
+        losses = []
+        for name, prediction in predictions.items():
+            target = batch[name]
+            valid = torch.isfinite(target)
+            losses.append(F.mse_loss(prediction[valid], target[valid]))
+        return torch.stack(losses).mean()

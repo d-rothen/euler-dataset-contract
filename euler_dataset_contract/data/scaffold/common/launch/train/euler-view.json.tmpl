@@ -1,0 +1,16 @@
+{
+  "config_name": "@@PROJECT_NAME@@ train",
+  "run_type": "training",
+  "shell_script": "run.sh",
+  "config_files": [],
+  "default_parameters": {
+    "slurm_job_name": "@@PROJECT_NAME@@-train",
+    "slurm_out": "%x-%j.out",
+    "slurm_err": "%x-%j.err",
+    "slurm_cpus_per_task": 8,
+    "slurm_mem_per_cpu": "8G",
+    "slurm_gpus": "1",
+    "slurm_time": "1-00:00:00",
+    "epochs": 10
+  }
+}

@@ -1,0 +1,56 @@
+# experiment.toml: the one place this project is configured.
+#
+# Relative paths are relative to this file. A dataset path is an euler-loading
+# path: a folder or .zip with ds-crawler metadata (.ds_crawler/), optionally
+# followed by a split (":train") and a metadata scope ("#scope=rgb"), e.g.
+#   "/data/vkitti2.zip:train#scope=rgb"
+# `euler-loading <dataset folder>` shows what a dataset holds and whether it loads.
+# Override any value for one run: python train.py --set train.epochs=2
+
+[experiment]
+name = "@@PROJECT_NAME@@"
+output_root = "outputs"   # runs/ (euler-train), predictions/ (euler-inference), evaluations/
+
+# The data: one [data.<name>] table per modality. <name> is the key in batch[...]
+# and in the predictions; `key` is the modality's contract key (rgb, depth,
+# sky_mask, ...; defaults to <name>); `role` is "input" (what forward() reads)
+# or "target" (what loss() compares against and infer.py writes).
+[data]
+# resize = [192, 640]   # resize every modality (and its calibration) to [height, width]
+
+[data.rgb]
+role = "input"
+train = "/path/to/dataset:train#scope=rgb"   # TODO: your dataset
+val = "/path/to/dataset:val#scope=rgb"       # validated after every epoch (optional)
+test = "/path/to/dataset:val#scope=rgb"      # what infer.py predicts
+
+[data.depth]
+role = "target"
+train = "/path/to/dataset:train#scope=depth"
+val = "/path/to/dataset:val#scope=depth"
+test = "/path/to/dataset:val#scope=depth"    # what evaluate.py scores against
+
+[model]           # passed to Model(config) in model.py
+width = 32
+max_depth = 80.0  # metres
+
+[train]
+epochs = 10
+batch_size = 4
+lr = 1e-3
+weight_decay = 0.0
+amp = false       # mixed precision (CUDA only)
+device = "auto"   # auto: cuda, then mps, then cpu
+num_workers = 2
+seed = 0
+log_every = 10    # steps between train.jsonl records
+save_outputs = 4  # validation samples saved per epoch for euler-view (0: none)
+
+[eval]
+task = "@@EVAL_TASK@@"  # the euler-eval task eval.json configures (`euler-suite report` lists them)
+args = []               # extra euler-eval flags, e.g. ["--depth-alignment", "none"]
+
+# How infer.py writes a target (defaults: OUTPUT_FORMATS in euler_project.py):
+# [outputs.depth]
+# type = "npy"
+# meta = {range = [0.0, 80.0]}

@@ -1,0 +1,58 @@
+"""The model: the one file of this project you edit.
+
+train.py, infer.py and evaluate.py do the rest (data loading, logging,
+checkpoints, inference outputs, evaluation). They use three things here:
+
+``Model(config)``
+    ``config`` is the [model] table of experiment.toml, plus
+    ``config["inputs"]`` and ``config["targets"]``: every modality name with its
+    contract key and channel count, here
+    ``{"hazy": {"key": "rgb", "channels": 3}}`` and
+    ``{"clear": {"key": "rgb", "channels": 3}}``.
+
+``forward(batch) -> dict``
+    ``batch[name]`` is a float tensor (B, C, H, W) per modality, rgb values in
+    [0, 1]. Return one prediction per target, at the input's resolution:
+    ``{"clear": (B, 3, H, W) in [0, 1]}``. While training the batch also holds
+    the targets; forward() must not read them (inference has none).
+
+``loss(predictions, batch) -> tensor``
+    The scalar to minimise; ``batch["clear"]`` is the clear reference image.
+
+The baseline is a deliberately tiny residual convolutional net, so the whole
+pipeline runs on a laptop CPU in seconds. Replace it with your model.
+"""
+
+from __future__ import annotations
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+
+class Model(nn.Module):
+    def __init__(self, config: dict) -> None:
+        super().__init__()
+        # TODO: your architecture. Hyperparameters come from [model] in experiment.toml.
+        width = int(config.get("width", 32))
+        self.inputs = list(config["inputs"])
+        self.target = next(iter(config["targets"]))
+        channels = sum(spec["channels"] for spec in config["inputs"].values())
+        out_channels = config["targets"][self.target]["channels"]
+        self.body = nn.Sequential(
+            nn.Conv2d(channels, width, 3, padding=1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(width, width, 3, padding=1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(width, out_channels, 3, padding=1),
+        )
+
+    def forward(self, batch: dict) -> dict:
+        image = torch.cat([batch[name] for name in self.inputs], dim=1)
+        # TODO: your output head. Here: the degraded image plus a learned correction.
+        restored = batch[self.inputs[0]] + self.body(image)
+        return {self.target: restored.clamp(0.0, 1.0)}
+
+    def loss(self, predictions: dict, batch: dict) -> torch.Tensor:
+        # TODO: your loss. Here: L1 against the clear image.
+        return F.l1_loss(predictions[self.target], batch[self.target])

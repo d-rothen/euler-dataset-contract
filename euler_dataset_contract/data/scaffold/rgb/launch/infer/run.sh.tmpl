@@ -1,0 +1,23 @@
+#!/bin/bash
+#SBATCH --job-name={{str:slurm_job_name}}
+#SBATCH --output={{str:slurm_out}}
+#SBATCH --error={{str:slurm_err}}
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task={{int:slurm_cpus_per_task}}
+#SBATCH --mem-per-cpu={{str:slurm_mem_per_cpu}}
+#SBATCH --gpus={{str:slurm_gpus}}
+#SBATCH --time={{str:slurm_time}}
+
+# euler-view inference launch of @@PROJECT_NAME@@ (see launch/README.md):
+# predicts the chosen split with the chosen checkpoint into the launch's output
+# root; pipeline.json tells euler-inference which outputs euler-view registers.
+set -euo pipefail
+
+{{__env_activate}}
+
+euler-suite doctor
+
+python infer.py \
+    --checkpoint "{{checkpoint.path:selected_checkpoint}}" \
+    --set data.hazy.test="{{split[stage=infer,kind=input,dataset_type=rgb].scoped_path:infer_hazy}}" \
+    --pipeline "{{__config_path:pipeline.json}}"

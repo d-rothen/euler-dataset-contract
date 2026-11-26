@@ -174,6 +174,67 @@ package's capability report (`euler.capabilities`), and the findings.
 euler-view runs it per cluster environment. `euler-suite extensions` lists the
 extension points and what is installed for each.
 
+## Start a new model project: `euler-suite init`
+
+```console
+$ euler-suite init my-depth-model --task depth
+```
+
+writes a project in which **you only write the model**. You edit one file,
+`model.py` (`Model(config)`, `forward(batch)`, `loss(predictions, batch)`,
+starting as a tiny working baseline), and point `experiment.toml` at your data;
+every other file works unchanged:
+
+```text
+my-depth-model/
+├── launch/                 euler-view launch configs
+│   ├── train/              run.sh, euler-view.json
+│   ├── infer/              run.sh, pipeline.json, euler-view.json
+│   ├── evaluate/           run.sh, euler-view.json
+│   └── README.md
+├── model.py                the model: the one file you edit
+├── experiment.toml         data per modality and split, [model], [train], [eval] task, output root
+├── train.py                euler-loading datasets, a standard loop (AMP optional, CPU fallback),
+│                           validation every epoch, run and checkpoints logged with euler-train
+├── infer.py                euler-inference: a predictions dataset with pipeline_outputs.json
+├── inference_model.py      the adapter to euler-inference's Model(config, device).predict(inputs)
+├── evaluate.py             fills eval.json and runs euler-eval; results in the predictions' .eval/
+├── eval.json               the euler-eval config of the [eval] task
+├── euler_project.py        the plumbing the scripts share
+├── pyproject.toml          euler-train>=2.17, euler-loading>=2.48, euler-inference>=2.16, euler-eval>=3.4, torch
+├── README.md               for newcomers: what each file does, `euler-suite doctor` first
+└── .gitignore
+```
+
+Then:
+
+```console
+$ cd my-depth-model
+$ euler-suite doctor            # is this environment's suite consistent?
+$ $EDITOR experiment.toml       # dataset paths, e.g. "/data/vkitti2.zip:train#scope=rgb"
+$ python train.py               # outputs/runs/<id>/: meta.json (euler_train_run 1.0), metrics, checkpoints
+$ python infer.py               # outputs/predictions/<run>_<ckpt>/: pipeline_outputs.json 1.1
+$ python evaluate.py            # euler-eval results in each prediction dataset's .eval/
+```
+
+`--task` chooses the starting point: `depth` (rgb in, metric depth out, scored
+with euler-eval's `depth.dense`), `rgb` (a degraded image in, the clear image
+out, `rgb.restoration`) or `generic` (any inputs to any targets, named in
+`experiment.toml`). Data is declared by modality name, contract key and
+euler-loading path per split; the evaluation by euler-eval task id. Any value
+of `experiment.toml` can be overridden for one run (`python train.py --set
+train.epochs=2`), which is how the `launch/` scripts pass the datasets and the
+checkpoint euler-view resolves. Inside an euler-view launch, euler-train and
+euler-inference record the launch and experiment (`EULER_LAUNCH_ID`,
+`EULER_EXPERIMENT_ID`) by themselves, so runs and predictions join their
+experiment without arguments.
+
+`euler-suite init` refuses a non-empty directory unless `--force` is given
+(it then replaces the files it writes and keeps the others). The templates are
+package data (`euler_dataset_contract/data/scaffold`, listed in its
+`manifest.json`), so the package still has no dependencies; the generated
+project depends on the suite packages and torch.
+
 ## Addon validators
 
 

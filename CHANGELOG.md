@@ -34,6 +34,30 @@
   when the environment has errors.
 - The package describes itself through its own `euler.capabilities` entry
   (the modality vocabulary report plus the extension API).
+- **`euler-suite init NAME [--task depth|rgb|generic] [--force]`**
+  (`euler_dataset_contract.scaffold`): a model project in which you only
+  write the model. `model.py` (`Model(config)`, `forward(batch)`,
+  `loss(predictions, batch)`, a tiny working baseline with TODOs) is the one
+  file to edit; `experiment.toml` declares the data per modality name,
+  contract key and split, the hyperparameters, the euler-eval task and the
+  output root. Generic `train.py` (euler-loading datasets, a standard loop
+  with optional AMP and CPU fallback, validation and checkpoints every epoch,
+  logged with euler-train), `infer.py` with `inference_model.py` (the adapter
+  to euler-inference's in-process model contract; writes a predictions
+  dataset with `pipeline_outputs.json` 1.1), `evaluate.py` with `eval.json`
+  (the euler-eval config, filled from `experiment.toml` and the predictions),
+  and `launch/` (euler-view train/infer/evaluate `run.sh` with euler-view
+  placeholders and their defaults) work unchanged; `--set key=value`
+  overrides any value for one run. `pyproject.toml` carries the floors
+  euler-train>=2.17, euler-loading>=2.48, euler-inference>=2.16,
+  euler-eval>=3.4; the README is written for newcomers (`euler-suite doctor`
+  first). Templates are package data listed in
+  `data/scaffold/manifest.json` (`euler_scaffold_manifest` 1.0), checked by
+  `scripts/verify_distribution.py`; the package stays dependency-free. A
+  non-empty target directory is refused unless `--force`. The `real` test
+  `tests/test_scaffold.py::test_project_end_to_end` builds a ds-crawler
+  dataset, scaffolds the depth and rgb projects, edits only the dataset paths
+  and runs train, infer and evaluate.
 
 
 ## 0.21.0
