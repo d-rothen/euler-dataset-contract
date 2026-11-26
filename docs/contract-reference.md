@@ -306,6 +306,8 @@ Normalization is intentionally small and explicit:
 | Addon registry | `register_addon_validator`, `get_registered_addon_validators` and the `namespace` aliases |
 | Reusable validation | `validate_contract_version`, `validate_addon_version`, `validate_token`, `validate_slot`, `validate_string_list`, `validate_dimensions_dict`, `normalize_meta_dict` |
 | JSON Schema | `build_dataset_head_schema`, `build_meta_schema` |
+| Modality vocabulary | `inventory`, `lookup_alias`, `lookup_modality`, `resolve_modality`, `modality_report` |
+| Storage and validity | `storage_format`, `storage_formats`, `check_storage_format`, `validity_rule`, `valid_mask` (a key's default storage format and which of its values are measurements, from the inventory's `storage` and `validity`) |
 
 Registries are process-wide. Registration is expected at application startup,
 before parsing contracts concurrently.

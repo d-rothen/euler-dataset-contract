@@ -25,7 +25,7 @@ CONTRACT_MODALITY_KEYS = ("rgb", "depth", "segmentation", "semantic_segmentation
 def test_inventory_declares_its_contract(modality_inventory) -> None:
     assert modality_inventory["contract"] == {
         "kind": "modality_inventory",
-        "version": "1.0",
+        "version": "1.1",
     }
     assert modality_inventory["provenance"]["consumed_by_runtime"] is True
 

@@ -194,7 +194,7 @@ def test_fixtures_expose_the_documented_types(
 ) -> None:
     assert all(isinstance(case, GoldenHead) for case in golden_heads)
     assert all(isinstance(case, InvalidHead) for case in invalid_heads)
-    assert modality_inventory["contract"]["version"] == "1.0"
+    assert modality_inventory["contract"]["version"] == "1.1"
     assert all(isinstance(case, EvidenceCase) for case in evidence_cases)
     assert dataset_modality_types == corpus.dataset_modality_types()
     assert loader_observations == corpus.loader_observations()

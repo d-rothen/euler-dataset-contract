@@ -34,7 +34,11 @@ reported in ``inventory()["extensions"]``; nothing is half-merged):
 * an extension may not redefine a built-in id, alias or reserved name, and two
   extensions may not claim the same id or alias;
 * ``semantics.value_kind`` must be in the inventory's ``value_kind``
-  vocabulary; ``status`` must be a known status (default ``provisional``).
+  vocabulary; ``status`` must be a known status (default ``provisional``);
+* ``storage`` (the modality's default storage format) must pass
+  :func:`~euler_dataset_contract.storage.check_storage_format`, and
+  ``validity`` must be ``positive``, ``finite`` or ``any``
+  (:mod:`euler_dataset_contract.storage`).
 
 Merged entries carry ``provider`` (where they came from), so euler-view and
 ``euler-suite doctor`` can explain every modality's origin.
@@ -50,6 +54,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .extensions import ExtensionProblem, load_extensions, strict_mode
+from .storage import check_storage_format, check_validity
 
 MODALITIES_GROUP = "euler.modalities"
 MODALITY_PATH_ENV = "EULER_MODALITY_PATH"
@@ -64,6 +69,8 @@ _MODALITY_FIELDS = {
     "aliases",
     "representation_fields",
     "semantics",
+    "storage",
+    "validity",
     "note",
 }
 _ALIAS_FIELDS = {"id", "status", "note", "representation", "conditions"}
@@ -204,6 +211,14 @@ def _check_definition(
                 raise DefinitionError(
                     f"{identity}: semantics.components must be a positive integer"
                 )
+        if "storage" in raw:
+            problem = check_storage_format(raw["storage"])
+            if problem is not None:
+                raise DefinitionError(f"{identity}: {problem}")
+        if "validity" in raw:
+            problem = check_validity(raw["validity"])
+            if problem is not None:
+                raise DefinitionError(f"{identity}: {problem}")
         alias_list = raw.get("aliases", [])
         if not isinstance(alias_list, list):
             raise DefinitionError(f"{identity}: 'aliases' must be a list of keys")
@@ -215,7 +230,7 @@ def _check_definition(
             "description": description.strip(),
             "aliases": list(alias_list),
         }
-        for optional in ("representation_fields", "semantics", "note"):
+        for optional in ("representation_fields", "semantics", "storage", "validity", "note"):
             if optional in raw:
                 entry[optional] = deepcopy(raw[optional])
         modalities[identity] = entry

@@ -6,7 +6,12 @@ import json
 import subprocess
 import sys
 
-from euler_dataset_contract import build_meta_schema, inventory, modality_report
+from euler_dataset_contract import (
+    build_meta_schema,
+    inventory,
+    modality_report,
+    storage_formats,
+)
 from euler_dataset_contract.__main__ import main
 
 
@@ -14,15 +19,17 @@ def test_inventory_is_a_detached_copy() -> None:
     first = inventory()
     first["aliases"]["rgb"]["id"] = "changed"
     assert inventory()["aliases"]["rgb"]["id"] == "appearance.camera.color"
-    assert inventory()["contract"] == {"kind": "modality_inventory", "version": "1.0"}
+    assert inventory()["contract"] == {"kind": "modality_inventory", "version": "1.1"}
 
 
 def test_report_carries_inventory_meta_schema_and_version() -> None:
     report = modality_report()
-    assert report["contract"] == {"kind": "modality_vocabulary_report", "version": "1.0"}
+    assert report["contract"] == {"kind": "modality_vocabulary_report", "version": "1.1"}
     assert report["package"]["name"] == "euler-dataset-contract"
     assert "version" in report["package"]
     assert report["inventory"] == inventory()
+    assert report["storage_formats"] == storage_formats()
+    assert report["storage_formats"]["depth"]["file_type"] == "npy"
     assert report["modality_meta_schema"] == build_meta_schema()
     assert "modality_meta_schema" not in modality_report(include_meta_schema=False)
     json.dumps(report)  # JSON-ready

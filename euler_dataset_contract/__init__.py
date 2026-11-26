@@ -48,6 +48,17 @@ from .registry import (
 )
 from .report import modality_report
 from .schema import build_dataset_head_schema, build_meta_schema
+from .storage import (
+    STORAGE_DTYPES,
+    STORAGE_ENCODINGS,
+    STORAGE_FILE_TYPES,
+    VALIDITY_RULES,
+    check_storage_format,
+    storage_format,
+    storage_formats,
+    valid_mask,
+    validity_rule,
+)
 from .source_grid import (
     SOURCE_GRID_RULES,
     check_source_grid,
@@ -152,6 +163,15 @@ __all__ = [
     'source_grid_from_rule',
     'source_grid_matrix',
     'validate_source_grid',
+    'STORAGE_DTYPES',
+    'STORAGE_ENCODINGS',
+    'STORAGE_FILE_TYPES',
+    'VALIDITY_RULES',
+    'check_storage_format',
+    'storage_format',
+    'storage_formats',
+    'valid_mask',
+    'validity_rule',
 ]
 
 from .canonical import canonical_digest, canonical_json  # noqa: F401

@@ -1,7 +1,7 @@
 {
   "contract": {
     "kind": "modality_inventory",
-    "version": "1.0"
+    "version": "1.1"
   },
   "provenance": {
     "document": "docs/future-directions.md",
@@ -35,6 +35,16 @@
       "points": "A set of 3D points, native geometry (point_cloud or point_map form).",
       "transform": "Camera or platform parameters/transforms; not directly displayable.",
       "none": "Sidecar records with no direct visualization (timing, platform state)."
+    },
+    "storage_encoding": {
+      "linear": "The stored number times 'scale' is the value in the modality's unit (for example metres for depth, [0, 1] intensity for colour).",
+      "label": "Integer class or instance ids, stored as they are; 'scale' is null.",
+      "mask": "Membership of one class: 1 is a member, 0 is not; 'scale' is null."
+    },
+    "validity": {
+      "positive": "A value is a measurement when it is finite and greater than 0; 0 and negative values mark pixels without one (depth, disparity).",
+      "finite": "A value is a measurement when it is finite; NaN and infinity mark pixels without one. The rule for a modality that states none.",
+      "any": "Every stored value is a measurement (labels, masks)."
     }
   },
   "domains": {
@@ -77,7 +87,18 @@
         "geometry": {
           "color_source": true
         }
-      }
+      },
+      "storage": {
+        "file_type": "png",
+        "dtype": "uint8",
+        "encoding": "linear",
+        "scale": 0.00392156862745098,
+        "range": [
+          0,
+          255
+        ]
+      },
+      "validity": "finite"
     },
     "appearance.camera.gated_intensity": {
       "domain": "appearance",
@@ -96,7 +117,15 @@
       "semantics": {
         "value_kind": "scalar_field",
         "components": 1
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "geometry.camera.depth": {
       "domain": "geometry",
@@ -126,7 +155,15 @@
           "pointcloud_source": "unproject_depth",
           "requires_intrinsics": true
         }
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "positive"
     },
     "geometry.camera.stereo_disparity": {
       "domain": "geometry",
@@ -147,7 +184,15 @@
         "value_kind": "scalar_field",
         "components": 1,
         "units": "pixels"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "positive"
     },
     "geometry.camera.surface_normals": {
       "domain": "geometry",
@@ -173,7 +218,18 @@
       "semantics": {
         "value_kind": "vector_field",
         "components": 3
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": [
+          -1,
+          1
+        ]
+      },
+      "validity": "finite"
     },
     "geometry.camera.optical_flow": {
       "domain": "geometry",
@@ -200,7 +256,15 @@
         "value_kind": "vector_field",
         "components": 2,
         "units": "pixels"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "geometry.camera.intrinsics": {
       "domain": "geometry",
@@ -218,7 +282,15 @@
       ],
       "semantics": {
         "value_kind": "transform"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "geometry.camera.extrinsics": {
       "domain": "geometry",
@@ -238,7 +310,15 @@
       ],
       "semantics": {
         "value_kind": "transform"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "geometry.scene.points": {
       "domain": "geometry",
@@ -273,7 +353,15 @@
         "geometry": {
           "pointcloud_source": "native"
         }
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "geometry.scene.flow": {
       "domain": "geometry",
@@ -291,7 +379,15 @@
       "semantics": {
         "value_kind": "vector_field",
         "components": 3
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "semantics.camera.class_labels": {
       "domain": "semantics",
@@ -318,7 +414,18 @@
       },
       "semantics": {
         "value_kind": "class_labels"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "uint8",
+        "encoding": "label",
+        "scale": null,
+        "range": [
+          0,
+          255
+        ]
+      },
+      "validity": "any"
     },
     "semantics.camera.instance_labels": {
       "domain": "semantics",
@@ -334,7 +441,18 @@
       ],
       "semantics": {
         "value_kind": "class_labels"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "uint16",
+        "encoding": "label",
+        "scale": null,
+        "range": [
+          0,
+          65535
+        ]
+      },
+      "validity": "any"
     },
     "semantics.camera.panoptic_labels": {
       "domain": "semantics",
@@ -350,7 +468,15 @@
       ],
       "semantics": {
         "value_kind": "class_labels"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "int32",
+        "encoding": "label",
+        "scale": null,
+        "range": null
+      },
+      "validity": "any"
     },
     "semantics.camera.mask": {
       "domain": "semantics",
@@ -366,7 +492,18 @@
       ],
       "semantics": {
         "value_kind": "binary_mask"
-      }
+      },
+      "storage": {
+        "file_type": "png",
+        "dtype": "uint8",
+        "encoding": "mask",
+        "scale": null,
+        "range": [
+          0,
+          1
+        ]
+      },
+      "validity": "any"
     },
     "radiometry.scene.atmospheric_light": {
       "domain": "radiometry",
@@ -382,7 +519,15 @@
         "axes",
         "color_space",
         "value_domain"
-      ]
+      ],
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "radiometry.scene.scattering_coefficient": {
       "domain": "radiometry",
@@ -397,7 +542,15 @@
         "unit",
         "axes",
         "distance_unit"
-      ]
+      ],
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "radiometry.scene.sh_coefficients": {
       "domain": "radiometry",
@@ -411,7 +564,15 @@
       "representation_fields": [
         "order",
         "basis"
-      ]
+      ],
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "signal.grid.scalar": {
       "domain": "signal",
@@ -430,7 +591,15 @@
       "semantics": {
         "value_kind": "scalar_field",
         "components": 1
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "signal.grid.array": {
       "domain": "signal",
@@ -447,7 +616,15 @@
         "shape",
         "component_meanings",
         "unit"
-      ]
+      ],
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "geometry.camera.ray_direction": {
       "domain": "geometry",
@@ -469,7 +646,15 @@
       "semantics": {
         "value_kind": "vector_field",
         "components": 3
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "radiometry.scene.transmission": {
       "domain": "radiometry",
@@ -488,7 +673,18 @@
       "semantics": {
         "value_kind": "scalar_field",
         "components": 1
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": [
+          0,
+          1
+        ]
+      },
+      "validity": "finite"
     },
     "kinematics.platform.state": {
       "domain": "kinematics",
@@ -527,7 +723,15 @@
       ],
       "semantics": {
         "value_kind": "transform"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     },
     "timing.platform.acquisition": {
       "domain": "timing",
@@ -564,7 +768,15 @@
       ],
       "semantics": {
         "value_kind": "transform"
-      }
+      },
+      "storage": {
+        "file_type": "npy",
+        "dtype": "float32",
+        "encoding": "linear",
+        "scale": 1.0,
+        "range": null
+      },
+      "validity": "finite"
     }
   },
   "aliases": {

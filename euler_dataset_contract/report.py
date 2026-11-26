@@ -13,9 +13,10 @@ from typing import Any
 
 from .modalities import inventory
 from .schema import build_meta_schema
+from .storage import storage_formats
 
 REPORT_KIND = "modality_vocabulary_report"
-REPORT_VERSION = "1.0"
+REPORT_VERSION = "1.1"
 PACKAGE_NAME = "euler-dataset-contract"
 
 
@@ -30,6 +31,12 @@ def package_version() -> str | None:
 def modality_report(*, include_meta_schema: bool = True) -> dict[str, Any]:
     """The modality inventory, plus what this process registered as ``modality.meta``.
 
+    ``storage_formats`` (1.1) is every modality key's default storage format
+    (:func:`~euler_dataset_contract.storage.storage_formats`): the file type,
+    dtype, encoding, scale and stored range a writer uses when an output does
+    not choose its own. The inventory's modalities carry the same ``storage``
+    and their ``validity`` rule.
+
     ``modality_meta_schema`` is :func:`build_meta_schema` of the running
     process. It includes meta fields that other installed packages registered
     on import, so it describes what heads written here must carry.
@@ -38,6 +45,7 @@ def modality_report(*, include_meta_schema: bool = True) -> dict[str, Any]:
         "contract": {"kind": REPORT_KIND, "version": REPORT_VERSION},
         "package": {"name": PACKAGE_NAME, "version": package_version()},
         "inventory": inventory(),
+        "storage_formats": storage_formats(),
     }
     if include_meta_schema:
         report["modality_meta_schema"] = build_meta_schema()
