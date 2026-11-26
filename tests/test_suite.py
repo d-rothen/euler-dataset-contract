@@ -46,6 +46,8 @@ def clean(monkeypatch):
 
 def environment(monkeypatch, dists: list[Dist], entry_points: list[FakeEntryPoint] = ()) -> None:
     monkeypatch.setattr(suite, "_distributions", lambda: dists)
+    installed = {d.metadata["Name"]: d.version for d in dists}
+    monkeypatch.setattr(suite, "_installed_version", lambda name: installed.get(name))
     install(monkeypatch, *entry_points)
     reload_inventory()
 
@@ -105,6 +107,24 @@ def test_mismatched_versions_become_explained_errors(monkeypatch):
     assert unsatisfied["hint"] == 'pip install -U "euler-loading>=2.36"'
     assert report["summary"]["healthy"] is False
     assert report["summary"]["findings"]["error"] == 2
+
+
+def test_missing_third_party_dependencies_are_named(monkeypatch):
+    environment(
+        monkeypatch,
+        [Dist("euler-eval", "3.4.0", ["scipy>=1.10", "numpy>=2", 'lpips; extra == "metrics"', 'torch; python_version > "3.8"'])],
+    )
+    versions = {"numpy": "1.26.4"}
+    monkeypatch.setattr(suite, "_installed_version", lambda name: versions.get(name))
+    report = suite_report(include_capabilities=False)
+    findings = {(f["code"], f["message"].split(" needs ")[1].split(",")[0]): f for f in report["findings"]}
+    assert findings[("dependency.missing", "scipy>=1.10")]["severity"] == "error"
+    assert findings[("dependency.missing", "scipy>=1.10")]["hint"] == 'pip install "scipy>=1.10"'
+    assert findings[("dependency.unsatisfied", "numpy>=2")]["severity"] == "warning"
+    # optional extras and environment markers are not demanded
+    assert not any("lpips" in f["message"] or "torch" in f["message"] for f in report["findings"])
+    external = report["packages"]["euler-eval"]["external_requires"]
+    assert {r["name"]: r["installed"] for r in external}["numpy"] == "1.26.4"
 
 
 def test_capabilities_are_collected_and_failures_isolated(monkeypatch):

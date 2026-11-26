@@ -175,6 +175,14 @@ def _direct_url(dist: Any) -> dict[str, Any] | None:
     return {"url": data.get("url"), "editable": editable}
 
 
+def _installed_version(name: str) -> str | None:
+    """The installed version of any distribution (tests replace this)."""
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
 def installed_packages() -> dict[str, dict[str, Any]]:
     """Suite packages (plus any package that provides ``euler.*`` extensions)."""
     providers: dict[str, set[str]] = {}
@@ -197,10 +205,12 @@ def installed_packages() -> dict[str, dict[str, Any]]:
         if normalized in packages:
             continue  # first on sys.path wins, as for imports
         requires = []
+        external = []
         for text in dist.requires or ():
             parsed = parse_requirement(text)
-            if parsed is not None and _is_suite_name(parsed["name"]):
-                requires.append(parsed)
+            if parsed is None:
+                continue
+            (requires if _is_suite_name(parsed["name"]) else external).append(parsed)
         entry = {
             "name": name,
             "version": dist.version,
@@ -208,6 +218,12 @@ def installed_packages() -> dict[str, dict[str, Any]]:
             "requires": requires,
             "provides_groups": sorted(providers.get(normalized, ())),
         }
+        if _is_suite_name(normalized):
+            # Third-party requirements (numpy, torch, scipy…) as installed here,
+            # so a missing dependency is named instead of surfacing as an ImportError.
+            entry["external_requires"] = [
+                {**req, "installed": _installed_version(req["name"])} for req in external
+            ]
         source = _direct_url(dist)
         if source is not None:
             entry["source"] = source
@@ -281,6 +297,35 @@ def requirement_findings(packages: Mapping[str, Mapping[str, Any]]) -> list[dict
                         name,
                         f"Could not check {package['name']}'s requirement {label} "
                         f"against installed {target['version']}.",
+                    )
+                )
+    for name, package in packages.items():
+        for requirement in package.get("external_requires", ()):
+            if requirement.get("extra") or requirement.get("marker"):
+                continue
+            spec = requirement.get("specifier") or ""
+            label = f"{requirement['name']}{spec}"
+            installed = requirement.get("installed")
+            if installed is None:
+                findings.append(
+                    _finding(
+                        "dependency.missing",
+                        "error",
+                        name,
+                        f"{package['name']} {package['version']} needs {label}, which is "
+                        "not installed; parts of it will fail with an ImportError.",
+                        f'pip install "{label}"',
+                    )
+                )
+            elif spec and specifier_satisfied(str(installed), spec) is False:
+                findings.append(
+                    _finding(
+                        "dependency.unsatisfied",
+                        "warning",
+                        name,
+                        f"{package['name']} {package['version']} needs {label}, but "
+                        f"{requirement['name']} {installed} is installed.",
+                        f'pip install "{label}"',
                     )
                 )
     return findings
