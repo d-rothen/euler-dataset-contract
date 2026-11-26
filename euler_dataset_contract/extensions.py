@@ -87,35 +87,37 @@ GROUPS: dict[str, ExtensionGroup] = {
             "euler-loading",
             "Dataset loader modules that dataset heads can name in "
             "`addons.euler_loading.loader`, without a pull request to euler-loading.",
-            "An importable module path (or a mapping with `gpu`/`cpu` module paths) "
-            "exposing loader functions annotated with `@modality_meta`.",
+            "Entry-point name = the loader token; value = a module (used for gpu and cpu) "
+            "or a mapping `{gpu, cpu, api_version}` of modules whose functions carry "
+            "`euler_loading.modality_meta`. Built-in names cannot be shadowed.",
         ),
         ExtensionGroup(
             "euler.vocabularies",
             "euler-metric-naming",
             "Metric vocabularies (metric terms, directions, units) usable by name "
             "in evaluation protocols.",
-            "A mapping, a JSON file path, or a zero-argument callable returning a "
-            "vocabulary document.",
+            "Entry-point name = the vocabulary id; value = a vocabulary-1 document as a "
+            "mapping, a JSON file path, or a zero-argument callable returning one.",
         ),
         ExtensionGroup(
             "euler.metric_sets",
             "euler-eval",
-            "Domain metric sets (which metrics an evaluation domain reports).",
-            "A mapping `{domain: {modality: [metric, ...]}}` or a callable "
-            "returning one.",
+            "Evaluation domains (`euler-eval --domain <name>`): which metrics a "
+            "domain reports, optionally with the vocabulary that defines them.",
+            "Entry-point name = the domain; value = a `euler_eval.MetricSet` (or a "
+            "zero-argument callable returning one).",
         ),
         ExtensionGroup(
             "euler.transforms",
             "euler-preprocess",
-            "Preprocessing transforms runnable by `euler-preprocess`.",
-            "A `Transform` subclass.",
+            "Preprocessing transforms (`euler-preprocess run <name>`).",
+            "A `euler_preprocess` `Transform` subclass; built-in names cannot be shadowed.",
         ),
         ExtensionGroup(
             "euler.recipes",
             "euler-known-datasets",
             "Dataset preparation recipes (`euler-known-datasets prepare <name>`).",
-            "A `Recipe` instance.",
+            "A `Recipe` class or instance whose `name` equals the entry-point name.",
         ),
     )
 }
