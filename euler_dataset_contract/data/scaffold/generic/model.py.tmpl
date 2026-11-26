@@ -16,7 +16,8 @@ checkpoints, inference outputs, evaluation). They use three things here:
     targets; forward() must not read them (inference has none).
 
 ``loss(predictions, batch) -> tensor``
-    The scalar to minimise.
+    The scalar to minimise. ``valid_mask(key, target)`` (euler-dataset-contract)
+    marks the target pixels that hold a measurement.
 
 The baseline is a deliberately tiny convolutional net with one head per
 target, so the whole pipeline runs on a laptop CPU in seconds. Replace it
@@ -26,6 +27,7 @@ with your model.
 from __future__ import annotations
 
 import torch
+from euler_dataset_contract import valid_mask
 from torch import nn
 from torch.nn import functional as F
 
@@ -36,6 +38,7 @@ class Model(nn.Module):
         # TODO: your architecture. Hyperparameters come from [model] in experiment.toml.
         width = int(config.get("width", 32))
         self.inputs = list(config["inputs"])
+        self.keys = {name: spec["key"] for name, spec in config["targets"].items()}
         channels = sum(spec["channels"] for spec in config["inputs"].values())
         self.body = nn.Sequential(
             nn.Conv2d(channels, width, 3, padding=1),
@@ -56,10 +59,11 @@ class Model(nn.Module):
         return {name: head(features) for name, head in self.heads.items()}
 
     def loss(self, predictions: dict, batch: dict) -> torch.Tensor:
-        # TODO: your loss. Here: mean squared error on the finite target values.
+        # TODO: your loss. Here: mean squared error on the target values that are
+        # measurements (valid_mask knows each key's rule: for depth, finite and > 0).
         losses = []
         for name, prediction in predictions.items():
             target = batch[name]
-            valid = torch.isfinite(target)
+            valid = valid_mask(self.keys[name], target)
             losses.append(F.mse_loss(prediction[valid], target[valid]))
         return torch.stack(losses).mean()

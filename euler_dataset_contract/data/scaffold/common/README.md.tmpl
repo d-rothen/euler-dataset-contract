@@ -26,10 +26,11 @@ Each script prints where its results are and what to run next. Every value
 of `experiment.toml` can be overridden for one run:
 `python train.py --set train.epochs=2 --set train.batch_size=8`.
 
-euler-eval fetches the LPIPS and Inception weights on its first run; on a
-machine without internet access (most cluster nodes), run `euler-eval.init`
-once where there is, with `HF_HOME` on a shared cache, and set the same
-`HF_HOME` for the evaluation.
+euler-eval fetches the LPIPS and Inception weights on its first run. On a
+machine without internet access (most cluster nodes) it stops with an error
+that says so: run `euler-eval.init` once where there is internet access, with
+`HF_HOME` (or `TORCH_HOME`) on a shared filesystem, and set the same variable
+for the evaluation.
 
 A dataset is a folder or `.zip` with [ds-crawler](https://github.com/d-rothen/ds-crawler)
 metadata (`.ds_crawler/`). [euler-known-datasets](https://github.com/d-rothen/euler-known-datasets)
@@ -42,12 +43,12 @@ prepares public datasets that way (`euler-known-datasets prepare ...`), and
 |---|---|---|
 | `model.py` | Your model: `Model(config)`, `forward(batch)`, `loss(predictions, batch)`. Starts as a tiny working baseline. | **yes** |
 | `experiment.toml` | The one configuration: data per modality and split, model hyperparameters (`[model]`), training (`[train]`), the evaluation task (`[eval]`), the output root. | yes: paths and values |
-| `train.py` | Builds [euler-loading](https://github.com/d-rothen/euler-loading) datasets, trains with a standard loop (optional AMP, CPU fallback), validates every epoch, logs the run and checkpoints with [euler-train](https://github.com/d-rothen/euler-train). | no |
-| `infer.py` | Runs [euler-inference](https://github.com/d-rothen/euler-inference) with a checkpoint: a predictions dataset with `.euler_pipeline/pipeline_outputs.json` (what was written, from which checkpoint and inputs). | no |
+| `train.py` | Builds [euler-loading](https://github.com/d-rothen/euler-loading) datasets and batches, trains with a standard loop (optional AMP, CPU fallback), validates every epoch with [euler-eval](https://github.com/d-rothen/euler-eval)'s metrics for the `[eval]` task (the same code `evaluate.py` runs), logs the run and checkpoints with [euler-train](https://github.com/d-rothen/euler-train). | no |
+| `infer.py` | Runs [euler-inference](https://github.com/d-rothen/euler-inference) with a checkpoint: a predictions dataset, each target in its modality's default storage format, with `.euler_pipeline/pipeline_outputs.json` (what was written, from which checkpoint and inputs). | no |
 | `inference_model.py` | The adapter between euler-inference's model contract (`Model(config, device).predict(inputs)`) and `model.py`. | no |
-| `evaluate.py` | Fills `eval.json` from `experiment.toml` and the predictions and runs [euler-eval](https://github.com/d-rothen/euler-eval); results land in the predictions' `.eval/` folder. | no |
+| `evaluate.py` | Fills `eval.json` from `experiment.toml` and the predictions and runs [euler-eval](https://github.com/d-rothen/euler-eval)'s `evaluate()`; results land in the predictions' `.eval/` folder. | no |
 | `eval.json` | The euler-eval configuration of the `[eval]` task. `${...}` values come from `experiment.toml` and the predictions. | rarely |
-| `euler_project.py` | The plumbing the scripts share: reading `experiment.toml`, datasets, batches, output formats, finding checkpoints. | no |
+| `euler_project.py` | The plumbing the scripts share: reading `experiment.toml`, datasets, the validation set, finding checkpoints. | no |
 | `launch/` | euler-view launch configs for training, inference and evaluation on a cluster ([launch/README.md](launch/README.md)). | no |
 | `pyproject.toml` | Dependencies. | when you add one |
 
@@ -58,16 +59,19 @@ prepares public datasets that way (`euler-known-datasets prepare ...`), and
 `experiment.toml`, and returns one prediction per target at the input's
 resolution; `loss(predictions, batch)` returns the scalar to minimise.
 Hyperparameters go into `[model]` and arrive in `Model(config)`. Validation
-loss, checkpoints, saved example outputs and the predictions for evaluation
-follow from these three.
+loss and metrics, checkpoints, saved example outputs and the predictions for
+evaluation follow from these three. Validation scores each epoch with
+euler-eval's own metric code for the `[eval]` task and its `args`, against the
+GT as euler-eval loads it, so a run's `validation/val/` curve reads like
+`evaluate.py`'s results (euler-view compares the two).
 
 ## Where results go
 
 ```text
 outputs/
-├── runs/<run id>/            euler-train: meta.json, train.jsonl, val.jsonl, checkpoints/, outputs/
+├── runs/<run id>/            euler-train: meta.json, train.jsonl, val.jsonl, validation/, checkpoints/, outputs/
 ├── predictions/<run>_<ckpt>/ euler-inference: one dataset per target, .euler_pipeline/
-└── evaluations/              the filled euler-eval configurations
+└── evaluations/<predictions>/ euler-eval: the filled configuration and its sanity check report
 ```
 
 euler-view reads all of them. Inside an euler-view launch the run and the

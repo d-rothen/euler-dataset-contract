@@ -35,7 +35,7 @@ class Model:
         if not isinstance(model_config, dict):
             fail(f"{checkpoint_path} has no model_config: was it saved by train.py?")
         self.inputs = list(model_config["inputs"])
-        self.targets = {name: spec["key"] for name, spec in model_config["targets"].items()}
+        self.targets = list(model_config["targets"])
         self.network = Network(model_config)
         self.network.load_state_dict(checkpoint["model"])
         self.network.to(self.device).eval()
@@ -46,20 +46,15 @@ class Model:
         predictions = self.network(batch)
         height, width = batch[self.inputs[0]].shape[-2:]
         outputs = {}
-        for name, key in self.targets.items():
+        for name in self.targets:
             value = predictions[name][0].detach().float().cpu()
             if tuple(value.shape[-2:]) != (height, width):
                 fail(
                     f"model.py returned {name} at {tuple(value.shape[-2:])}, not at the "
                     f"input's resolution {(height, width)}: resize it in forward()."
                 )
-            outputs[name] = _as_output(value, key)
+            # (C, H, W) -> (H, W) or (H, W, C): what euler-inference writes, in its
+            # key's default storage format (values it cannot hold raise, never clip).
+            array = value.numpy()
+            outputs[name] = array[0] if array.shape[0] == 1 else array.transpose(1, 2, 0)
         return outputs
-
-
-def _as_output(value: torch.Tensor, key: str):
-    """(C, H, W) tensor -> what euler-inference writes: (H, W) or (H, W, C) numpy."""
-    if key == "rgb":
-        value = value.clamp(0.0, 1.0)
-    array = value.numpy()
-    return array[0] if array.shape[0] == 1 else array.transpose(1, 2, 0)

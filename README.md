@@ -194,14 +194,16 @@ my-depth-model/
 │   └── README.md
 ├── model.py                the model: the one file you edit
 ├── experiment.toml         data per modality and split, [model], [train], [eval] task, output root
-├── train.py                euler-loading datasets, a standard loop (AMP optional, CPU fallback),
-│                           validation every epoch, run and checkpoints logged with euler-train
-├── infer.py                euler-inference: a predictions dataset with pipeline_outputs.json
+├── train.py                euler-loading datasets and batches, a standard loop (AMP optional, CPU
+│                           fallback), validation every epoch with euler-eval's metric code of the
+│                           [eval] task, run and checkpoints logged with euler-train
+├── infer.py                euler_inference.infer(): a predictions dataset with pipeline_outputs.json,
+│                           each target in its key's default storage format
 ├── inference_model.py      the adapter to euler-inference's Model(config, device).predict(inputs)
-├── evaluate.py             fills eval.json and runs euler-eval; results in the predictions' .eval/
+├── evaluate.py             fills eval.json and runs euler_eval.evaluate(); results in the predictions' .eval/
 ├── eval.json               the euler-eval config of the [eval] task
-├── euler_project.py        the plumbing the scripts share
-├── pyproject.toml          euler-train>=2.17, euler-loading>=2.48, euler-inference>=2.16, euler-eval>=3.4, torch
+├── euler_project.py        the plumbing the scripts share (experiment.toml, datasets, validation set)
+├── pyproject.toml          euler-train>=2.17, euler-loading>=2.49, euler-inference>=2.17, euler-eval>=3.5, torch
 ├── README.md               for newcomers: what each file does, `euler-suite doctor` first
 └── .gitignore
 ```
@@ -234,6 +236,44 @@ experiment without arguments.
 package data (`euler_dataset_contract/data/scaffold`, listed in its
 `manifest.json`), so the package still has no dependencies; the generated
 project depends on the suite packages and torch.
+
+## Storage formats and valid pixels
+
+Two facts about every modality key live in the modality inventory, next to
+the key's meaning, instead of in each package:
+
+```python
+from euler_dataset_contract import storage_format, storage_formats, valid_mask
+
+storage_format("depth")
+# {'key': 'depth', 'modality_id': 'geometry.camera.depth', 'file_type': 'npy',
+#  'dtype': 'float32', 'encoding': 'linear', 'scale': 1.0, 'range': None}
+storage_format("rgb")      # png, uint8, linear, scale 1/255, range [0, 255]
+storage_formats()          # every key with a default (the report's storage_formats)
+
+valid_mask("depth", target)   # finite and > 0: the pixels with a measurement
+valid_mask("rgb", image)      # finite
+valid_mask("depth", target, invalid={"non_finite": False, "sentinel": 65535})
+```
+
+- **`storage`**: a key's default storage format: the file a writer writes
+  (`file_type`: npy, npz, png, jpg, exr), the stored array (`dtype`), how
+  stored numbers relate to the values (`encoding`: `linear` with a `scale`,
+  `label` ids or `mask`) and the stored range (`range`; `null` when it depends
+  on the data, and a writer records the range it wrote). euler-inference
+  writes an output without a type in this format.
+- **`validity`**: which values are measurements: `positive` (finite and above
+  0: depth, disparity), `finite` (the default) or `any` (labels, masks).
+  `valid_mask(key, values, invalid=None)` applies it elementwise, plus a
+  dataset's declared `invalid` sentinel. It uses only comparisons, so it works
+  on numpy arrays and torch tensors (on any device) and the package stays
+  dependency-free.
+
+Both are validated like the rest of the vocabulary
+(`check_storage_format`), also in `euler.modalities` extension definitions,
+which may declare `storage` and `validity` for their modalities. The
+`modality_vocabulary_report` (1.1) carries them per modality and as a
+`storage_formats` section per key, for euler-view.
 
 ## Addon validators
 

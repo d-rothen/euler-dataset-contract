@@ -47,10 +47,12 @@ log_every = 10    # steps between train.jsonl records
 save_outputs = 4  # validation samples saved per epoch for euler-view (0: none)
 
 [eval]
-task = "@@EVAL_TASK@@"  # the euler-eval task eval.json configures (`euler-suite report` lists them)
+task = "@@EVAL_TASK@@"  # what eval.json configures and train.py validates with (`euler-suite report` lists the tasks)
 args = []               # extra euler-eval flags, e.g. ["--depth-alignment", "none"]
 
-# How infer.py writes a target (defaults: OUTPUT_FORMATS in euler_project.py):
+# How infer.py writes a target: by default in its contract key's default storage
+# format (file type, dtype, scale; `euler-suite report` lists the storage_formats).
+# Override it per target:
 # [outputs.target]
-# type = "npy"
-# meta = {range = [0.0, 80.0]}
+# type = "npz"                  # another file type; give the meta its key needs too
+# meta = {radial_depth = false, scale_to_meters = 1.0, range = [0.0, 80.0]}

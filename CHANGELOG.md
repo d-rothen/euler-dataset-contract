@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.24.0
+
+The modality vocabulary knows how a key is stored and which of its values are
+measurements, so writers, training loops and euler-view stop keeping copies.
+
+- **Default storage formats** (`euler_dataset_contract.storage`): every
+  array-valued modality in the inventory has a `storage` entry (`file_type`,
+  `dtype`, `encoding` (`linear` / `label` / `mask`), `scale`, `range`;
+  `range: null` means the writer records the range it wrote).
+  `storage_format(key)` resolves a key (or a canonical id) to it,
+  `storage_formats()` lists every key with one; `check_storage_format` is the
+  validator (an image file holds only its dtypes, a linear encoding has a
+  positive scale, a fixed-width integer format states its range). Depth:
+  float32 `.npy` in metres; RGB: 8-bit PNG, scale 1/255; label maps: `.npy`
+  ids (what euler-loading's generic loaders read back).
+- **Validity rules and `valid_mask(key, values, *, invalid=None)`**: a
+  modality's `validity` is `positive` (depth, disparity), `finite` (the
+  default) or `any` (labels, masks). `valid_mask` applies it elementwise, plus
+  a declared `invalid` sentinel, on numpy arrays or torch tensors without
+  importing either. `validity_rule(key)`; an unknown key raises.
+- **Extensions** may declare `storage` and `validity` on their modalities;
+  both are validated, and an invalid one rejects the definition whole.
+- Inventory `contract.version` 1.1 (`vocabularies.storage_encoding`,
+  `vocabularies.validity`); `modality_vocabulary_report` **1.1** adds
+  `storage_formats` (per key), so euler-view can replace its own table
+  (`src/lib/launch-config/scaffolds.ts`, `DEFAULT_OUTPUT_TYPES`).
+- **`euler-suite init` uses the packages' APIs instead of its own
+  workarounds** (the generated Python plumbing of `--task depth` goes from 861 to 783 lines: 243 removed, 165 added, most of them the in-training validation below):
+  `infer.py` calls `euler_inference.infer(..., pipeline=...)`; outputs take
+  their key's default storage format (no `OUTPUT_FORMATS` table, no
+  placeholder depth range: the head records the range written); batches come
+  from `euler_loading.dataloader`; `evaluate.py` calls `euler_eval.evaluate()`
+  (no subprocess, nothing written into the current directory;
+  `outputs/evaluations/<predictions>/` keeps the config and the sanity
+  report); `train.py` validates every epoch with euler-eval's validation set
+  of the `[eval]` task (`validation/val/`, the same metric code and flags as
+  `evaluate.py`), and `model.py`'s losses use `valid_mask`. The project's
+  floors: euler-dataset-contract 0.24, euler-loading 2.49, euler-inference
+  2.17, euler-eval 3.5. The end-to-end test checks that the validation pass of
+  the checkpoint `infer.py` used equals the offline evaluation (depth: every
+  standard image-mean metric; RGB: PSNR/SSIM within the 8-bit quantization of
+  the stored predictions).
+
 ## 0.23.0
 
 - **One extension protocol for the suite** (`euler_dataset_contract.extensions`):

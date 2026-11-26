@@ -88,10 +88,11 @@ def test_python_files_compile_and_config_files_parse(task):
     pyproject = _toml(files["pyproject.toml"].content)
     requirements = " ".join(pyproject["project"]["dependencies"])
     for floor in (
+        "euler-dataset-contract>=0.24",
         "euler-train[images]>=2.17",
-        "euler-loading[gpu]>=2.48",
-        "euler-inference>=2.16",
-        "euler-eval>=3.4",
+        "euler-loading[gpu]>=2.49",
+        "euler-inference>=2.17",
+        "euler-eval>=3.5",
         "torch",
     ):
         assert floor in requirements
@@ -466,10 +467,11 @@ def _run(project: Path, *args: str, env: dict[str, str]) -> str:
     return result.stdout
 
 
-#: Per task: the dataset builder, the target (prediction slot) and its dataset type.
+#: Per task: the dataset builder, the target (prediction slot), its dataset type
+#: and the euler-eval task.
 E2E_TASKS = {
-    "depth": (make_depth_dataset, "depth", "depth"),
-    "rgb": (make_restoration_dataset, "clear", "rgb"),
+    "depth": (make_depth_dataset, "depth", "depth", "depth.dense"),
+    "rgb": (make_restoration_dataset, "clear", "rgb", "rgb.restoration"),
 }
 
 
@@ -478,7 +480,7 @@ E2E_TASKS = {
 @pytest.mark.parametrize("task", sorted(E2E_TASKS))
 def test_project_end_to_end(tmp_path, task):
     """A dataset, ``euler-suite init``, the dataset paths, and the three scripts."""
-    build, target, dataset_type = E2E_TASKS[task]
+    build, target, dataset_type, eval_task = E2E_TASKS[task]
     dataset = build(tmp_path / "data" / "synthetic")
     project = tmp_path / "demo"
     assert main(["init", str(project), "--task", task]) == 0
@@ -512,7 +514,15 @@ def test_project_end_to_end(tmp_path, task):
     val_records = [json.loads(line) for line in (run_dir / "val.jsonl").read_text().splitlines()]
     assert train_records and all("loss" in record for record in train_records)
     assert [record["epoch"] for record in val_records] == [0, 1]
-    assert all({"loss", f"{target}.mae"} <= set(record) for record in val_records)
+    assert all("loss" in record for record in val_records)
+    # Validation: euler-eval's validation set of the [eval] task, one pass per epoch.
+    validation_dir = run_dir / "validation" / "val"
+    declared = json.loads((validation_dir / "set.json").read_text())
+    assert declared["kind"] == "euler.validation_set"
+    assert declared["protocol"]["task"] == eval_task
+    passes = [json.loads(line) for line in (validation_dir / "passes.jsonl").read_text().splitlines()]
+    assert [record["epoch"] for record in passes] == [0, 1]
+    assert meta["validation_sets"]["val"]
     checkpoints = meta["checkpoints"]
     assert [Path(c["path"]).name for c in checkpoints] == ["epoch_0.pt", "epoch_1.pt"]
     assert all(Path(c["path"]).is_file() for c in checkpoints)
@@ -534,20 +544,46 @@ def test_project_end_to_end(tmp_path, task):
     head = json.loads((predictions / target / ".ds_crawler" / "dataset-head.json").read_text())
     assert head["modality"]["key"] == dataset_type
     assert head["addons"]["euler_loading"]["loader"] == "generic_dense_depth"
+    # The contract's default storage format of the key, not a table of the project.
+    from euler_dataset_contract import storage_format
+
+    stored = storage_format(dataset_type)
+    files = sorted((predictions / target).rglob(f"*.{stored['file_type']}"))
+    assert len(files) == 2
+    if task == "depth":
+        meta = head["modality"]["meta"]
+        assert meta["scale_to_meters"] == stored["scale"] == 1.0
+        # The range written, not a placeholder: within the model's (0, max_depth).
+        assert 0.0 < meta["range"][0] <= meta["range"][1] < 80.0
+    else:
+        assert head["modality"]["meta"]["range"] == stored["range"] == [0, 255]
 
     # 3. evaluate.py: euler-eval results in the predictions' .eval/.
     _run(project, "evaluate.py", env=env)
     results = json.loads((predictions / target / ".eval" / "eval.json").read_text())
-    assert (project / "outputs" / "evaluations" / f"{predictions.name}.json").is_file()
+    evaluation_dir = project / "outputs" / "evaluations" / predictions.name
+    assert (evaluation_dir / "config.json").is_file()
+    assert (evaluation_dir / "sanity_check_report.json").is_file()
+    assert results["meta"]["task"] == eval_task
+    # The validation pass of the epoch whose checkpoint infer.py used scored the
+    # same images with the same euler-eval code as the offline evaluation.
+    best_epoch = int(Path(best[0]["path"]).stem.split("_")[-1])
+    validated = next(record for record in passes if record["epoch"] == best_epoch)["metrics"]
     if task == "depth":
-        assert results["meta"]["task"] == "depth.dense"
-        image_mean = results["depth"]["eval"]["metric"]["standard"]["image_mean"]
-        assert {"absrel", "rmse", "delta1"} <= set(image_mean)
-        # Validation in training and the offline evaluation agree on the MAE.
-        assert image_mean["mae"] == pytest.approx(val_records[-1]["depth.mae"], rel=1e-3)
+        offline = results["depth"]["eval"]["metric"]["standard"]["image_mean"]
+        names = [name for name in validated if ".standard.image_mean." in name]
+        assert {"absrel", "rmse", "delta1", "mae"} <= {name.rsplit(".", 1)[-1] for name in names}
+        for name in names:
+            assert validated[name] == pytest.approx(
+                offline[name.rsplit(".", 1)[-1]], rel=1e-4, abs=1e-6
+            ), name
     else:
-        assert results["meta"]["task"] == "rgb.restoration"
-        assert {"psnr", "ssim"} <= set(results["rgb"]["eval"]["image_quality"])
+        offline = results["rgb"]["eval"]["image_quality"]
+        assert {"psnr", "ssim"} <= set(offline)
+        # The offline evaluation reads 8-bit PNG predictions, validation the
+        # model's float output: the same code, values within that quantization.
+        assert validated["rgb.eval.image_quality.psnr"] == pytest.approx(offline["psnr"], rel=5e-3)
+        assert validated["rgb.eval.image_quality.ssim"] == pytest.approx(offline["ssim"], rel=5e-3)
 
     # Nothing but experiment.toml was edited, and the scripts wrote only below outputs/.
     assert _digests(project) == before

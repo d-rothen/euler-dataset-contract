@@ -18,7 +18,8 @@ checkpoints, inference outputs, evaluation). They use three things here:
 
 ``loss(predictions, batch) -> tensor``
     The scalar to minimise. ``batch["depth"]`` is the ground truth in metres;
-    0 marks pixels without a measurement.
+    ``valid_mask("depth", target)`` (euler-dataset-contract) marks the pixels
+    with a measurement (0 marks those without).
 
 The baseline is a deliberately tiny convolutional net, so the whole pipeline
 runs on a laptop CPU in seconds. Replace it with your model.
@@ -27,6 +28,7 @@ runs on a laptop CPU in seconds. Replace it with your model.
 from __future__ import annotations
 
 import torch
+from euler_dataset_contract import valid_mask
 from torch import nn
 from torch.nn import functional as F
 
@@ -66,7 +68,7 @@ class Model(nn.Module):
     def loss(self, predictions: dict, batch: dict) -> torch.Tensor:
         # TODO: your loss. Here: L1 on the pixels that have ground truth.
         target = batch["depth"]
-        valid = torch.isfinite(target) & (target > 0)
+        valid = valid_mask("depth", target)  # finite and > 0: pixels with a measurement
         if not valid.any():
             return predictions["depth"].sum() * 0.0
         return F.l1_loss(predictions["depth"][valid], target[valid])
