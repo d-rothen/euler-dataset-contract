@@ -48,6 +48,14 @@ from .registry import (
 )
 from .report import modality_report
 from .schema import build_dataset_head_schema, build_meta_schema
+from .source_grid import (
+    SOURCE_GRID_RULES,
+    check_source_grid,
+    resolve_source_grid,
+    source_grid_from_rule,
+    source_grid_matrix,
+    validate_source_grid,
+)
 from .storage import (
     STORAGE_DTYPES,
     STORAGE_ENCODINGS,
@@ -58,14 +66,6 @@ from .storage import (
     storage_formats,
     valid_mask,
     validity_rule,
-)
-from .source_grid import (
-    SOURCE_GRID_RULES,
-    check_source_grid,
-    resolve_source_grid,
-    source_grid_from_rule,
-    source_grid_matrix,
-    validate_source_grid,
 )
 from .validation import (
     get_registered_addon_head_validators,
